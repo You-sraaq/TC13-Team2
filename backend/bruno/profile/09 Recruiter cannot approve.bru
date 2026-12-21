@@ -1,0 +1,21 @@
+meta {
+  name: Recruiter cannot approve
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/profile/approve
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+tests {
+  test("only the DRH approves", function () {
+    expect(res.status).to.equal(403);
+  });
+}

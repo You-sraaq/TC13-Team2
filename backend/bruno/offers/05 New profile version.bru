@@ -1,0 +1,23 @@
+meta {
+  name: New profile version
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/profile/new-version
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+tests {
+  test("version 2 starts as a copy", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.version).to.equal(2);
+    expect(res.body.data.skills.length).to.equal(3);
+  });
+}

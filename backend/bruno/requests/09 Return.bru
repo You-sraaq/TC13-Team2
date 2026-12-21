@@ -1,0 +1,28 @@
+meta {
+  name: Return
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/return
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+body:json {
+  {
+    "reason": "Pourquoi trois ans d'expérience sont-ils indispensables ?"
+  }
+}
+
+tests {
+  test("is returned, not refused", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.status).to.equal("RETURNED");
+  });
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Approve version 2
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/profile/approve
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+tests {
+  test("is approved", function () {
+    expect(res.status).to.equal(200);
+  });
+}

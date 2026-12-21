@@ -1,0 +1,33 @@
+meta {
+  name: Login EVALUATION_COORDINATOR
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "karim@doxa.test",
+    "password": "{{password}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("token", res.body.data.token);
+    bru.setVar("token_EVALUATION_COORDINATOR", res.body.data.token);
+  }
+}
+
+tests {
+  test("logs in with the right role", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.user.role).to.equal("EVALUATION_COORDINATOR");
+    expect(res.body.data.user).to.not.have.property("passwordHash");
+  });
+}

@@ -1,0 +1,21 @@
+meta {
+  name: DRH cannot see draft
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/requests/{{requestId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+tests {
+  test("hides drafts from the DRH", function () {
+    expect(res.status).to.equal(404);
+  });
+}

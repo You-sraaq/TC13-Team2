@@ -1,0 +1,29 @@
+meta {
+  name: Recruiter list
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/requests?sort=-updatedAt&page=1&limit=20
+  body: none
+  auth: bearer
+}
+
+params:query {
+  sort: -updatedAt
+  page: 1
+  limit: 20
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+tests {
+  test("sees approved requests only", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.length).to.be.at.least(1);
+    expect(res.body.data.every((r) => r.status === "APPROVED")).to.equal(true);
+  });
+}

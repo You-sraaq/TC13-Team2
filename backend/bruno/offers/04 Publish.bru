@@ -1,0 +1,24 @@
+meta {
+  name: Publish
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/offers/{{offerId}}/publish
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+tests {
+  test("is published with profile version 1", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.status).to.equal("PUBLISHED");
+    expect(res.body.data.profile.version).to.equal(1);
+    expect(res.body.data.isOutdated).to.equal(false);
+  });
+}

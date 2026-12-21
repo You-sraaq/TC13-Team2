@@ -1,0 +1,21 @@
+meta {
+  name: List without token
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/users
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  bru.cookies.jar().clear();
+}
+
+tests {
+  test("requires authentication", function () {
+    expect(res.status).to.equal(401);
+  });
+}

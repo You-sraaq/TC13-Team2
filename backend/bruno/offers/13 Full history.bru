@@ -1,0 +1,24 @@
+meta {
+  name: Full history
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/requests/{{requestId}}/history
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+tests {
+  test("retraces the whole recruitment", function () {
+    expect(res.status).to.equal(200);
+    const types = new Set(res.body.data.map((e) => e.entityType));
+    expect([...types]).to.have.members(["RECRUITMENT_REQUEST", "JOB_PROFILE", "SEARCH_STRATEGY", "OFFER"]);
+    expect(res.body.data[res.body.data.length - 1].action).to.equal("CLOSED");
+  });
+}

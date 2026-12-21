@@ -1,0 +1,27 @@
+meta {
+  name: Create user invalid
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/users
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "email": "not-an-email",
+    "password": "short",
+    "role": "CANDIDATE"
+  }
+}
+
+tests {
+  test("lists the invalid fields", function () {
+    expect(res.status).to.equal(400);
+    const fields = res.body.error.details.map((d) => d.field);
+    expect(fields).to.include.members(["email", "password", "role", "firstName", "lastName"]);
+  });
+}

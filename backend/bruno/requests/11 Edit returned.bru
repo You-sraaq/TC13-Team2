@@ -1,0 +1,28 @@
+meta {
+  name: Edit returned
+  type: http
+  seq: 11
+}
+
+patch {
+  url: {{baseUrl}}/requests/{{requestId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+body:json {
+  {
+    "minExperienceYears": 1
+  }
+}
+
+tests {
+  test("can be corrected", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.minExperienceYears).to.equal(1);
+  });
+}

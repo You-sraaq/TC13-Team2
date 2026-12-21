@@ -1,0 +1,23 @@
+meta {
+  name: Offer is outdated
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/offers/{{offerId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+tests {
+  test("still shows version 1 and says it is outdated", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.profile.version).to.equal(1);
+    expect(res.body.data.isOutdated).to.equal(true);
+  });
+}

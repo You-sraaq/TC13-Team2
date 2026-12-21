@@ -1,0 +1,226 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Candidates are records, not accounts: they never log in.
+enum Role {
+  MANAGER
+  DRH
+  RECRUITER
+  EVALUATION_COORDINATOR
+  EVALUATOR
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         Role
+  department   String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  requests     RecruitmentRequest[]
+  auditEntries AuditLog[]
+
+  @@index([role])
+}
+
+enum RequestStatus {
+  DRAFT
+  SUBMITTED
+  RETURNED // sent back for completion: the manager can edit and resubmit
+  APPROVED
+  REFUSED // final
+}
+
+enum SkillLevel {
+  ESSENTIAL // must be mastered on arrival
+  TRAINABLE // can be learned after hiring
+}
+
+// Descriptive fields are nullable because a draft may be incomplete.
+// Submission enforces completeness, see requests.completeness.js.
+model RecruitmentRequest {
+  id                 String            @id @default(uuid()) @db.Uuid
+  title              String
+  justification      String?
+  missions           String[]
+  minExperienceYears Int?
+  desiredStartDate   DateTime?         @db.Date
+  status             RequestStatus     @default(DRAFT)
+  managerId          String            @db.Uuid
+  manager            User              @relation(fields: [managerId], references: [id], onDelete: Restrict)
+  locations          RequestLocation[]
+  skills             RequestSkill[]
+  profiles           JobProfile[]
+  strategy           SearchStrategy?
+  offer              Offer?
+  submittedAt        DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([managerId, status])
+  @@index([status])
+}
+
+model RequestLocation {
+  id        String             @id @default(uuid()) @db.Uuid
+  requestId String             @db.Uuid
+  request   RecruitmentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  city      String
+  positions Int
+
+  @@unique([requestId, city])
+}
+
+model RequestSkill {
+  id        String             @id @default(uuid()) @db.Uuid
+  requestId String             @db.Uuid
+  request   RecruitmentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  name      String
+  level     SkillLevel
+
+  @@unique([requestId, name])
+}
+
+enum AuditEntity {
+  RECRUITMENT_REQUEST
+  JOB_PROFILE
+  SEARCH_STRATEGY
+  OFFER
+}
+
+enum AuditAction {
+  CREATED
+  UPDATED
+  DELETED
+  SUBMITTED
+  APPROVED
+  RETURNED
+  REFUSED
+  SUPERSEDED
+  PUBLISHED
+  CLOSED
+}
+
+// Append-only. entityId has no foreign key so the trace outlives the record.
+model AuditLog {
+  id         String      @id @default(uuid()) @db.Uuid
+  entityType AuditEntity
+  entityId   String      @db.Uuid
+  action     AuditAction
+  status     String // status of the entity once the action is done
+  reason     String?
+  actorId    String      @db.Uuid
+  actor      User        @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  createdAt  DateTime    @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId])
+}
+
+enum ProfileStatus {
+  DRAFT
+  SUBMITTED
+  RETURNED
+  APPROVED // the version in force
+  SUPERSEDED // replaced by a newer approved version, read-only
+}
+
+// Each row is one version. Version 1 is created when the request is approved.
+model JobProfile {
+  id                 String             @id @default(uuid()) @db.Uuid
+  requestId          String             @db.Uuid
+  request            RecruitmentRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  version            Int
+  title              String
+  missions           String[]
+  minExperienceYears Int
+  qualifications     String[]
+  status             ProfileStatus      @default(DRAFT)
+  skills             ProfileSkill[]
+  offers             Offer[]
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@unique([requestId, version])
+}
+
+model ProfileSkill {
+  id        String     @id @default(uuid()) @db.Uuid
+  profileId String     @db.Uuid
+  profile   JobProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name      String
+  level     SkillLevel
+
+  @@unique([profileId, name])
+}
+
+enum SearchChannel {
+  INTERNAL
+  JOB_PLATFORM
+  PROFESSIONAL_NETWORK
+  AGENCY
+}
+
+enum StrategyStatus {
+  DRAFT
+  SUBMITTED
+  RETURNED
+  APPROVED
+}
+
+model SearchStrategy {
+  id            String             @id @default(uuid()) @db.Uuid
+  requestId     String             @unique @db.Uuid
+  request       RecruitmentRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  channels      SearchChannel[]
+  agencyName    String? // only with the AGENCY channel
+  justification String
+  status        StrategyStatus     @default(DRAFT)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+}
+
+enum OfferStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum DocumentType {
+  CV
+  COVER_LETTER
+  DIPLOMA
+  CERTIFICATE
+  PORTFOLIO
+}
+
+model Offer {
+  id                String             @id @default(uuid()) @db.Uuid
+  requestId         String             @unique @db.Uuid
+  request           RecruitmentRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  // The exact profile version the offer is based on, set on publication.
+  profileId         String?            @db.Uuid
+  profile           JobProfile?        @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  title             String
+  content           String
+  conditions        String
+  requiredDocuments DocumentType[]
+  status            OfferStatus        @default(DRAFT)
+  publishedAt       DateTime?
+  closedAt          DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([status])
+  @@index([profileId])
+}

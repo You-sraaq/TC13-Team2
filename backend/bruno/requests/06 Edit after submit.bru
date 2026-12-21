@@ -1,0 +1,28 @@
+meta {
+  name: Edit after submit
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/requests/{{requestId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+body:json {
+  {
+    "title": "Autre titre"
+  }
+}
+
+tests {
+  test("is locked while the DRH examines it", function () {
+    expect(res.status).to.equal(409);
+    expect(res.body.error.code).to.equal("INVALID_STATUS");
+  });
+}

@@ -1,0 +1,27 @@
+meta {
+  name: Edit approved
+  type: http
+  seq: 11
+}
+
+patch {
+  url: {{baseUrl}}/requests/{{requestId}}/profile
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+body:json {
+  {
+    "title": "Autre"
+  }
+}
+
+tests {
+  test("an approved version is locked", function () {
+    expect(res.status).to.equal(409);
+  });
+}

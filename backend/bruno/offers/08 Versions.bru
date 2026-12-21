@@ -1,0 +1,22 @@
+meta {
+  name: Versions
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/requests/{{requestId}}/profile/versions
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+tests {
+  test("keeps the old version, marked as superseded", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.map((p) => p.status)).to.eql(["APPROVED", "SUPERSEDED"]);
+  });
+}

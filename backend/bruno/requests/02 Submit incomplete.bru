@@ -1,0 +1,23 @@
+meta {
+  name: Submit incomplete
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/submit
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+tests {
+  test("is rejected with the missing fields", function () {
+    expect(res.status).to.equal(422);
+    expect(res.body.error.code).to.equal("INCOMPLETE_REQUEST");
+    expect(res.body.error.details.length).to.equal(5);
+  });
+}
