@@ -5,6 +5,9 @@ import { filePath } from './storage.js';
 // The AI service only knows these two types.
 const DOC_TYPES = { CV: 'cv', COVER_LETTER: 'cover_letter' };
 
+const sharedPath = (key) =>
+  env.AGENTIC_UPLOAD_DIR ? `${env.AGENTIC_UPLOAD_DIR.replace(/[\\/]$/, '')}/${key}` : filePath(key);
+
 /** Sends one document to the AI service. Returns false when there is nothing to send. */
 export async function indexDocument(documentId) {
   if (!env.AGENTIC_URL) return false;
@@ -26,7 +29,7 @@ export async function indexDocument(documentId) {
       jd_version_id: application.offer.profileId,
       application_id: application.id,
       candidate_name: `${application.candidate.firstName} ${application.candidate.lastName}`,
-      file_path: filePath(document.storageKey),
+      file_path: sharedPath(document.storageKey),
       is_archived: Boolean(application.offer.request.closedAt),
     }),
     signal: AbortSignal.timeout(120_000),

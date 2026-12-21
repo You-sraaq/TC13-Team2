@@ -27,14 +27,15 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  requests       RecruitmentRequest[]
-  auditEntries   AuditLog[]
+  requests          RecruitmentRequest[]
+  auditEntries      AuditLog[]
   // Evaluators only: what they are competent to assess.
-  skills         String[]
-  availabilities Availability[]
-  assignments    InterviewAssignment[]
-  finalOpinions  FinalOpinion[]
-  notifications  Notification[]
+  skills            String[]
+  availabilities    Availability[]
+  assignments       InterviewAssignment[]
+  finalOpinions     FinalOpinion[]
+  notifications     Notification[]
+  assistantSessions AssistantSession[]
 
   @@index([role])
 }
@@ -75,6 +76,7 @@ model RecruitmentRequest {
   // Set when the DRH closes the recruitment: everything becomes read-only.
   closedAt           DateTime?
   grid               EvaluationGrid?
+  assistantSession   AssistantSession?
   rounds             EvaluationRound[]
 
   @@index([managerId, status])
@@ -567,4 +569,19 @@ model Notification {
   createdAt DateTime  @default(now())
 
   @@index([userId, readAt, createdAt])
+}
+
+/// A conversation with the manager chatbot, which keeps the messages itself.
+model AssistantSession {
+  // Given by the chatbot.
+  id         String              @id @db.Uuid
+  managerId  String              @db.Uuid
+  manager    User                @relation(fields: [managerId], references: [id], onDelete: Cascade)
+  requestId  String?             @unique @db.Uuid
+  request    RecruitmentRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  // Stays set if the manager deletes the draft, so that it is not created again.
+  importedAt DateTime?
+  createdAt  DateTime            @default(now())
+
+  @@index([managerId, createdAt])
 }

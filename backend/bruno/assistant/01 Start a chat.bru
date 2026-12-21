@@ -1,0 +1,26 @@
+meta {
+  name: Start a chat
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/assistant/sessions
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+script:post-response {
+  if (res.status === 201) bru.setVar("sessionId", res.body.data.id);
+}
+
+tests {
+  test("starts with a question", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.status).to.equal("IN_PROGRESS");
+  });
+}

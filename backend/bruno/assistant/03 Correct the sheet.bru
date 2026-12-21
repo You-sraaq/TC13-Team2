@@ -1,0 +1,30 @@
+meta {
+  name: Correct the sheet
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/assistant/sessions/{{sessionId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+body:json {
+  {
+    "experienceMinYears": 2,
+    "experienceFlexible": true,
+    "targetStartDate": "2099-04-01"
+  }
+}
+
+tests {
+  test("is ready to review", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.status).to.equal("REVIEW");
+  });
+}

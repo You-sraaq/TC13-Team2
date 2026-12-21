@@ -14,8 +14,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "node prisma/seed.js",
     "db:studio": "prisma studio",
-    "import:cvs": "node scripts/import-cvs.js",
-    "tunnel": "node scripts/tunnel.js"
+    "import:cvs": "node scripts/import-cvs.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

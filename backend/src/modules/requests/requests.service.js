@@ -86,22 +86,23 @@ export async function getRequestHistory(user, id) {
   });
 }
 
-export function createRequest(user, { locations = [], skills = [], ...data }) {
-  return prisma.$transaction(async (tx) => {
-    const request = await tx.recruitmentRequest.create({
-      data: { ...data, managerId: user.id, locations: { create: locations }, skills: { create: skills } },
-      include,
-    });
-    await recordAudit(tx, {
-      entityType: ENTITY,
-      entityId: request.id,
-      action: 'CREATED',
-      status: request.status,
-      actorId: user.id,
-    });
-    return presentWithMissing(request);
+export async function createRequestIn(tx, user, { locations = [], skills = [], ...data }) {
+  const request = await tx.recruitmentRequest.create({
+    data: { ...data, managerId: user.id, locations: { create: locations }, skills: { create: skills } },
+    include,
   });
+  await recordAudit(tx, {
+    entityType: ENTITY,
+    entityId: request.id,
+    action: 'CREATED',
+    status: request.status,
+    actorId: user.id,
+  });
+  return presentWithMissing(request);
 }
+
+export const createRequest = (user, data) =>
+  prisma.$transaction((tx) => createRequestIn(tx, user, data));
 
 export function updateRequest(user, id, { locations, skills, ...data }) {
   return prisma.$transaction(async (tx) => {
@@ -143,32 +144,33 @@ export function deleteDraft(user, id) {
   });
 }
 
-export function submitRequest(user, id) {
-  return prisma.$transaction(async (tx) => {
-    await changeRequest(tx, user, id, EDITABLE, { status: 'SUBMITTED', submittedAt: new Date() });
-    // Checked on the locked row; throwing rolls the status change back.
-    const request = await tx.recruitmentRequest.findUniqueOrThrow({ where: { id }, include });
-    const missing = findMissingFields(request);
-    if (missing.length) {
-      throw new AppError(422, 'INCOMPLETE_REQUEST', 'La demande est incomplète.', missing);
-    }
-    await recordAudit(tx, {
-      entityType: ENTITY,
-      entityId: id,
-      action: 'SUBMITTED',
-      status: 'SUBMITTED',
-      actorId: user.id,
-    });
-    await notify(tx, user, {
-      roles: ['DRH'],
-      type: 'REQUEST_SUBMITTED',
-      message: `Nouvelle demande à examiner : « ${request.title} ».`,
-      requestId: id,
-      entityId: id,
-    });
-    return present(request);
+export async function submitRequestIn(tx, user, id) {
+  await changeRequest(tx, user, id, EDITABLE, { status: 'SUBMITTED', submittedAt: new Date() });
+  // Checked on the locked row; throwing rolls the status change back.
+  const request = await tx.recruitmentRequest.findUniqueOrThrow({ where: { id }, include });
+  const missing = findMissingFields(request);
+  if (missing.length) {
+    throw new AppError(422, 'INCOMPLETE_REQUEST', 'La demande est incomplète.', missing);
+  }
+  await recordAudit(tx, {
+    entityType: ENTITY,
+    entityId: id,
+    action: 'SUBMITTED',
+    status: 'SUBMITTED',
+    actorId: user.id,
   });
+  await notify(tx, user, {
+    roles: ['DRH'],
+    type: 'REQUEST_SUBMITTED',
+    message: `Nouvelle demande à examiner : « ${request.title} ».`,
+    requestId: id,
+    entityId: id,
+  });
+  return present(request);
 }
+
+export const submitRequest = (user, id) =>
+  prisma.$transaction((tx) => submitRequestIn(tx, user, id));
 
 /** decision: APPROVED, RETURNED or REFUSED */
 export function decideRequest(user, id, decision, reason) {

@@ -2,7 +2,19 @@
 
 Express 5, PostgreSQL, Prisma 7, JavaScript (ES modules).
 
-## Setup
+## Start with Docker
+
+1. Copy `.env.example` to `.env`, then set `JWT_SECRET` and `SEED_PASSWORD`
+2. `docker compose up --build -d`
+
+The API is on http://localhost:4000/api, with its own database, the migrations applied and the demo accounts created.
+
+- Logs: `docker compose logs -f api`
+- Stop: `docker compose down` (the data is kept; `down -v` deletes the database)
+- CVs are kept in `uploads/`. Back up this folder and the database together.
+- Import CVs: `docker compose run --rm -v "C:/path/to/cvs:/cvs:ro" api node scripts/import-cvs.js /cvs <offerId>`
+
+## Start without Docker
 
 1. `npm install`
 2. Copy `.env.example` to `.env`, then set `DATABASE_URL` (Neon pooled address), `DIRECT_URL` (Neon direct address), `JWT_SECRET` and `SEED_PASSWORD`
@@ -112,6 +124,11 @@ Password: the value of `SEED_PASSWORD`. To change it, edit `.env` and run `npm r
 | POST | /api/notifications/:id/read, /api/notifications/read-all | Logged in (own) |
 | GET | /api/dashboard | Logged in, counts what the user may see |
 | GET | /me/scope | Logged in, format of the AI service |
+| GET, POST | /api/assistant/sessions | Manager (own chats) |
+| GET, PATCH | /api/assistant/sessions/:id | Manager: state of the chat, corrections by hand |
+| GET, POST | /api/assistant/sessions/:id/messages | Manager |
+| POST | /api/assistant/sessions/:id/confirm | Manager, once the status is REVIEW |
+| POST | /api/assistant/search | Recruiter, DRH, manager, evaluator |
 
 ### Recruitment requests
 
@@ -190,29 +207,39 @@ Channels: `INTERNAL`, `JOB_PLATFORM`, `PROFESSIONAL_NETWORK`, `AGENCY`. `agencyN
 
 `npm run import:cvs -- "C:/path/to/cvs" <offerId>` adds every PDF of a folder to a published offer. Names are guessed from the text, so check them. It can be run again: files and emails already added are skipped.
 
-## Online access with ngrok
+## Web app
 
-1. Create an ngrok account, then run `ngrok config add-authtoken <token>`.
-2. In `.env`, set `NGROK_DOMAIN` and a new `SEED_PASSWORD`, then run `npm run db:seed`. Share the password privately.
-3. Run `npm start`, and `npm run tunnel` in a second terminal.
-
-Frontend: go through the Vite proxy, otherwise the browser drops the login cookie.
+Go through the Vite proxy, so that the login cookie works without any CORS setting. Call `/api/...`, without a host:
 
 ```js
-server: {
-  proxy: {
-    '/api': {
-      target: 'https://YOUR-DOMAIN',
-      changeOrigin: true,
-      headers: { 'ngrok-skip-browser-warning': '1' },
-    },
-  },
-}
+server: { proxy: { '/api': 'http://localhost:4000' } }
 ```
 
-AI service: set its backend address to `https://YOUR-DOMAIN` and send the user's Bearer token. `/ingest/document` receives a `file_path`, so it only works if both services run on the same computer.
+## AI services
+
+The web app only calls this API, which calls the AI services with the user's token. Without them, everything else still works.
+
+| Service | Setting here | Settings needed on their side |
+|---|---|---|
+| Manager chatbot | `CHATBOT_URL=http://localhost:8002` | `BACKEND_BASE_URL=http://localhost:4000`, `ALLOW_MOCK_SCOPE=false` |
+| CV search | `AGENTIC_URL=http://localhost:8001` | Same |
+
+`ALLOW_MOCK_SCOPE=false` matters: otherwise anyone who can reach these services can use them without logging in.
+
+**Chatbot**
+
+- Start a chat, then send messages. Answers can take a minute: show that the assistant is writing.
+- `status`: `IN_PROGRESS` → `REVIEW` (the summary is shown) → `CONFIRMED`. The manager confirms with the button or by writing it.
+- Once confirmed, `request` is the new recruitment request: `SUBMITTED` if it is complete, otherwise `DRAFT`. The start date and experience are often missing: the manager adds them in the form.
+- Errors: 409 `ASSISTANT_BUSY` (still answering), 429 `CHAT_LIMIT_REACHED`, 502 `AI_SERVICE_UNAVAILABLE`, 503 `AI_NOT_CONFIGURED`.
+
+**CV search**
+
+- Body: `{ "question", "offerId", "applicationId" }`; the two ids are optional.
+- The answer quotes its sources in `citations`, with the `documentId` to open.
+- The service reads the CV files itself: with the API in Docker, also set `AGENTIC_UPLOAD_DIR` to the full path of `backend/uploads` on the computer.
 
 ## Tests
 
 Copy `bruno/.env.example` to `bruno/.env` and fill in the password. Open the `bruno/` folder in Bruno, choose the `local` environment, start the API and run the collection.
-Run the `Auth` folder first: it stores one token per role for the other folders, which follow one recruitment in order. The collection creates data, so point `DATABASE_URL` at the test database when you want to keep the main one clean.
+Run the `Auth` folder first: it stores one token per role for the other folders, which follow one recruitment in order. The collection creates data, so point `DATABASE_URL` at the test database when you want to keep the main one clean. The `Assistant` folder needs the chatbot running, with `LLM_PROVIDER=mock` for the same answers every time.

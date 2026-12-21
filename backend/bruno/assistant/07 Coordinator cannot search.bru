@@ -1,0 +1,27 @@
+meta {
+  name: Coordinator cannot search
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/assistant/search
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATION_COORDINATOR}}
+}
+
+body:json {
+  {
+    "question": "Qui connaît Power BI ?"
+  }
+}
+
+tests {
+  test("is forbidden", function () {
+    expect(res.status).to.equal(403);
+  });
+}
