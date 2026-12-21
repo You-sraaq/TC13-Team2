@@ -31,22 +31,32 @@ def ingest_document(
 
     parsed = parse_pdf(path)
     chunks = chunk_pages(document_id=req.document_id, pages=parsed.pages)
+    candidate_name = req.candidate_name or _infer_candidate_name(
+        parsed.pages[0].text if parsed.pages else ""
+    )
 
-    vectors = embed_texts([c.content for c in chunks])
+    enriched_texts = [
+        _with_context_header(
+            content=c.content,
+            candidate_name=candidate_name,
+            section_type=c.section_type,
+            page_number=c.page_number,
+        )
+        for c in chunks
+    ]
+    vectors = embed_texts(enriched_texts)
     chunk_rows = [
         {
             "chunk_id": chunk.chunk_id,
             "section_type": chunk.section_type,
             "page_number": chunk.page_number,
             "chunk_index": chunk.chunk_index,
-            "content": chunk.content,
+            "content": enriched_text,
             "embedding": vector,
             "metadata": {"parser_used": parsed.parser_used},
         }
-        for chunk, vector in zip(chunks, vectors, strict=True)
+        for chunk, enriched_text, vector in zip(chunks, enriched_texts, vectors, strict=True)
     ]
-
-    candidate_name = req.candidate_name or _infer_candidate_name(parsed.pages[0].text if parsed.pages else "")
 
     db.upsert_document_with_chunks(
         document_id=req.document_id,
@@ -67,6 +77,17 @@ def ingest_document(
         parser_used=parsed.parser_used,
         skipped=False,
     )
+
+
+def _with_context_header(
+    *,
+    content: str,
+    candidate_name: str | None,
+    section_type: str,
+    page_number: int,
+) -> str:
+    label = candidate_name or "Unknown"
+    return f"[Candidate: {label} | Section: {section_type} | Page: {page_number}]\n{content}"
 
 
 def _infer_candidate_name(first_page_text: str) -> str | None:

@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI
 
 from app.auth import get_caller_scope
 from app.db.database import Database
-from app.rag.agent import answer_rag_query
+from app.rag.agent import answer_rag_query, invalidate_rag_cache
 from app.rag.ingest import ingest_document
 from app.rag.retriever import DoxaHybridRetriever
 from app.schemas import (
@@ -45,7 +45,10 @@ def health() -> dict[str, str]:
 
 @app.post("/ingest/document", response_model=IngestDocumentResponse)
 def ingest_endpoint(req: IngestDocumentRequest) -> IngestDocumentResponse:
-    return ingest_document(db, req)
+    res = ingest_document(db, req)
+    if not res.skipped:
+        invalidate_rag_cache(job_posting_id=req.job_posting_id)
+    return res
 
 
 @app.post("/rag/retrieve")
@@ -61,6 +64,7 @@ def retrieve_endpoint(
         application_id=req.application_id,
         section_types=req.section_types,
         top_k=req.top_k,
+        min_rerank_score=req.min_rerank_score,
     )
     docs = retriever.invoke(req.query)
     return {

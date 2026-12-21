@@ -84,6 +84,15 @@ class Citation(BaseModel):
     )
 
 
+class RagUsage(BaseModel):
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    wall_seconds: float = 0.0
+    cache_hit: bool = False
+    model_calls: int = 0
+
+
 class RagAnswer(BaseModel):
     """Structured, citation-verified answer returned by the RAG agent."""
 
@@ -92,6 +101,7 @@ class RagAnswer(BaseModel):
     reasoning: str
     citations: list[Citation] = Field(default_factory=list)
     unverified_quotes_dropped: int = 0
+    usage: RagUsage | None = None
 
 
 class RagQueryRequest(BaseModel):
@@ -101,3 +111,4 @@ class RagQueryRequest(BaseModel):
     application_id: str | None = None
     section_types: list[SectionType] | None = None
     top_k: int = Field(default=8, ge=1, le=20)
+    min_rerank_score: float = Field(default=0.0005, ge=0.0, le=1.0)

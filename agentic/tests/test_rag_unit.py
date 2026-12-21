@@ -7,10 +7,19 @@ from langchain_core.documents import Document
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.rag.agent import verify_citations
+from app.rag.agent import (
+    _RAG_CACHE,
+    _make_cache_key,
+    edges_first,
+    fit_context_budget,
+    invalidate_rag_cache,
+    invoke_with_retry,
+    verify_citations,
+)
 from app.rag.chunker import chunk_pages
+from app.rag.ingest import _with_context_header
 from app.rag.parser import ParsedPage, normalize_extracted_text
-from app.schemas import Citation, RagAnswer
+from app.schemas import CallerScope, Citation, RagAnswer, RagQueryRequest
 
 
 def test_normalize_french_accent_artifacts() -> None:
@@ -82,8 +91,153 @@ def test_verify_citations_drops_unverified_quotes() -> None:
     assert verified.unverified_quotes_dropped == 1
 
 
+def test_context_budget_and_edges_first() -> None:
+    docs = [
+        Document(page_content="A" * 400, metadata={"chunk_id": f"c{i}"})
+        for i in range(5)
+    ]
+    kept = fit_context_budget(docs, max_tokens=250)
+    assert [d.metadata["chunk_id"] for d in kept] == ["c0", "c1"]
+
+    ordered = edges_first([Document(page_content="x", metadata={"chunk_id": f"c{i}"}) for i in range(4)])
+    assert [d.metadata["chunk_id"] for d in ordered] == ["c0", "c2", "c3", "c1"]
+
+
+def test_invoke_with_retry_handles_transient_then_stops_on_permanent() -> None:
+    class Flaky:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def invoke(self, _messages):
+            self.calls += 1
+            if self.calls < 2:
+                raise TimeoutError("transient timeout")
+            return "ok"
+
+    assert invoke_with_retry(Flaky(), [], attempts=3, base_delay=0.0, cap_delay=0.0) == "ok"
+
+    class AuthError(Exception):
+        status_code = 401
+
+    class PermanentFail:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def invoke(self, _messages):
+            self.calls += 1
+            raise AuthError("unauthorized")
+
+    pf = PermanentFail()
+    try:
+        invoke_with_retry(pf, [], attempts=3, base_delay=0.0, cap_delay=0.0)
+        assert False, "Expected AuthError"
+    except AuthError:
+        assert pf.calls == 1
+
+
+def test_contextual_chunk_header() -> None:
+    enriched = _with_context_header(
+        content="Built ETL pipeline.",
+        candidate_name="Malik Boudjemaa",
+        section_type="project",
+        page_number=2,
+    )
+    assert enriched.startswith("[Candidate: Malik Boudjemaa | Section: project | Page: 2]\n")
+    assert enriched.endswith("Built ETL pipeline.")
+
+
+def test_rag_cache_key_and_invalidation() -> None:
+    import time
+
+    _RAG_CACHE.clear()
+    req1 = RagQueryRequest(query="Power BI", job_posting_id="job-1")
+    req2 = RagQueryRequest(query="Power BI", job_posting_id="job-2")
+    s1 = CallerScope(user_id="u1", role="internal_recruiter")
+    s2 = CallerScope(user_id="u2", role="operational_assessor", allowed_application_ids=["app-1"])
+
+    k1 = _make_cache_key(req1, s1, "primary")
+    k2 = _make_cache_key(req1, s2, "primary")
+    k3 = _make_cache_key(req2, s1, "primary")
+    assert k1 != k2 and k1 != k3
+
+    dummy = RagAnswer(answer="ok", match_tier="strong_direct", reasoning="r")
+    _RAG_CACHE[k1] = (time.monotonic(), "job-1", dummy)
+    _RAG_CACHE[k3] = (time.monotonic(), "job-2", dummy)
+    removed = invalidate_rag_cache(job_posting_id="job-1")
+    assert removed == 1
+    assert k1 not in _RAG_CACHE and k3 in _RAG_CACHE
+    _RAG_CACHE.clear()
+
+
+def test_telemetry_and_cache_flow() -> None:
+    from unittest.mock import patch
+    from langchain_core.messages import AIMessage
+    from app.db.database import Database
+    from app.rag.agent import answer_rag_query
+
+    _RAG_CACHE.clear()
+    fake_doc = Document(
+        page_content="Built Python and FastAPI backend.",
+        metadata={
+            "chunk_id": "doc-1::p1::c0",
+            "document_id": "doc-1",
+            "application_id": "app-1",
+            "candidate_name": "Malik",
+            "section_type": "project",
+            "page_number": 1,
+        },
+    )
+    parsed = RagAnswer(
+        answer="Malik built a Python and FastAPI backend.",
+        match_tier="strong_direct",
+        reasoning="Direct project evidence.",
+        citations=[
+            Citation(
+                chunk_id="doc-1::p1::c0",
+                document_id="doc-1",
+                section_type="project",
+                page_number=1,
+                exact_quote="Python and FastAPI backend",
+            )
+        ],
+    )
+    raw = AIMessage(
+        content="{}",
+        usage_metadata={"input_tokens": 120, "output_tokens": 45, "total_tokens": 165},
+    )
+
+    class FakeStructuredLLM:
+        def invoke(self, _messages):
+            return {"raw": raw, "parsed": parsed, "parsing_error": None}
+
+    class FakeChatModel:
+        def with_structured_output(self, *_args, **_kwargs):
+            return FakeStructuredLLM()
+
+    req = RagQueryRequest(query="Python FastAPI", job_posting_id="job-1")
+    scope = CallerScope(user_id="u1", role="internal_recruiter")
+
+    with (
+        patch("app.rag.agent.DoxaHybridRetriever.invoke", return_value=[fake_doc]),
+        patch("app.rag.agent.get_chat_model", return_value=FakeChatModel()),
+    ):
+        db = Database()
+        a1 = answer_rag_query(db, req, scope)
+        a2 = answer_rag_query(db, req, scope)
+
+    assert a1.usage is not None and a1.usage.cache_hit is False
+    assert a1.usage.prompt_tokens == 120 and a1.usage.completion_tokens == 45 and a1.usage.total_tokens == 165
+    assert a2.usage is not None and a2.usage.cache_hit is True and a2.usage.total_tokens == 0
+    _RAG_CACHE.clear()
+
+
 if __name__ == "__main__":
     test_normalize_french_accent_artifacts()
     test_section_aware_chunking_bilingual()
     test_verify_citations_drops_unverified_quotes()
+    test_context_budget_and_edges_first()
+    test_invoke_with_retry_handles_transient_then_stops_on_permanent()
+    test_contextual_chunk_header()
+    test_rag_cache_key_and_invalidation()
+    test_telemetry_and_cache_flow()
     print("All RAG unit tests passed.")

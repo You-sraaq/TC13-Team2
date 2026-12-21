@@ -24,8 +24,9 @@ def rerank_chunks(
     chunks: list[dict[str, Any]],
     *,
     top_k: int = 8,
+    min_score: float = 0.0,
 ) -> list[dict[str, Any]]:
-    """Score (query, chunk) pairs jointly with FlashRank and return top_k."""
+    """Score (query, chunk) pairs jointly with FlashRank, filter by min_score, and return top_k."""
     if not chunks:
         return []
 
@@ -37,8 +38,13 @@ def rerank_chunks(
     results = ranker.rerank(RerankRequest(query=query, passages=passages))
 
     reranked: list[dict[str, Any]] = []
-    for item in results[:top_k]:
+    for item in results:
+        score = float(item["score"])
+        if score < min_score:
+            continue
         chunk = dict(item["meta"])
-        chunk["rerank_score"] = float(item["score"])
+        chunk["rerank_score"] = score
         reranked.append(chunk)
+        if len(reranked) >= top_k:
+            break
     return reranked

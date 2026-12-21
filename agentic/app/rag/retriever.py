@@ -23,6 +23,7 @@ class DoxaHybridRetriever(BaseRetriever):
     application_id: str | None = None
     section_types: list[SectionType] | None = None
     top_k: int = 8
+    min_rerank_score: float = 0.0005
 
     def _get_relevant_documents(
         self,
@@ -44,7 +45,12 @@ class DoxaHybridRetriever(BaseRetriever):
             rrf_k=60,
             final_limit=30,
         )
-        reranked = rerank_chunks(query, rrf_candidates, top_k=self.top_k)
+        reranked = rerank_chunks(
+            query,
+            rrf_candidates,
+            top_k=self.top_k,
+            min_score=self.min_rerank_score,
+        )
 
         docs: list[Document] = []
         for row in reranked:

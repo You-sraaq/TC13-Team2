@@ -24,6 +24,7 @@ def get_chat_model(tier: str = "primary", temperature: float = 0.0) -> BaseChatM
             api_key=settings.openai_api_key or None,
             base_url=settings.openai_base_url or None,
             temperature=temperature,
+            timeout=45.0,
         )
     if provider == "groq":
         return ChatGroq(
