@@ -1,0 +1,188 @@
+/* Create Account - Step 1 & Step 2 styles (extends src/styles.css) */
+
+.auth-step {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 400;
+  color: #4b5563;
+}
+
+/* Six equally spaced circular social login buttons */
+.social-circles {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.btn-social-circle {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #8c8c8c;
+  border-radius: 50%;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.btn-social-circle:hover {
+  background: #f9fafb;
+  border-color: #4b5563;
+}
+
+.btn-social-circle:active {
+  transform: scale(0.96);
+}
+
+.btn-social-circle:focus-visible {
+  outline: 2px solid #1a6dff;
+  outline-offset: 2px;
+}
+
+/* Section heading above email/password form */
+.signup-heading {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.signup-subtitle {
+  margin: 0 0 26px;
+  font-size: 15px;
+  color: #4b5563;
+}
+
+/* Password field with inline visibility toggle */
+.password-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-wrapper .auth-input {
+  padding-right: 38px;
+}
+
+.btn-password-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #4b5563;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.btn-password-toggle:hover {
+  color: #111827;
+}
+
+.btn-password-toggle:focus-visible {
+  outline: 2px solid #1a6dff;
+  outline-offset: 1px;
+}
+
+.signup-actions {
+  margin-top: 6px;
+}
+
+/* Step 2 layout */
+.step2-form {
+  margin-top: 10px;
+}
+
+.step2-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.step2-dob-grid {
+  align-items: start;
+}
+
+.dob-heading {
+  margin-bottom: 2px;
+}
+
+.step2-dob-grid > .auth-field:last-child {
+  padding-top: 22px;
+}
+
+.country-select-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 4px;
+}
+
+.country-select {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 4px 22px 4px 0;
+  font: 400 13px/1.4 "Inter", system-ui, sans-serif;
+  color: #4b5563;
+  cursor: pointer;
+  outline: none;
+}
+
+.country-select:focus-visible {
+  outline: 2px solid #1a6dff;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.country-chevron {
+  position: absolute;
+  right: 2px;
+  pointer-events: none;
+  color: #4b5563;
+}
+
+.step2-actions {
+  margin-top: 96px;
+}
+
+@media (max-width: 480px) {
+  .step2-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .step2-dob-grid > .auth-field:last-child {
+    padding-top: 0;
+  }
+
+  .step2-actions {
+    margin-top: 32px;
+  }
+}
+
+@media (max-width: 440px) {
+  .social-circles {
+    gap: 6px;
+  }
+
+  .btn-social-circle {
+    width: 38px;
+    height: 38px;
+  }
+}
