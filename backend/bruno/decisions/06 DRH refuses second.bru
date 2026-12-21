@@ -1,0 +1,29 @@
+meta {
+  name: DRH refuses second
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/applications/{{applicationId2}}/final-opinion
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+body:json {
+  {
+    "verdict": "REFUSE",
+    "comment": "Au vu des évaluations."
+  }
+}
+
+tests {
+  test("agreement is WAITING", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.agreement).to.equal("WAITING");
+  });
+}

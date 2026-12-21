@@ -3,12 +3,20 @@ import { pageArgs, pageInfo } from '../../lib/pagination.js';
 import { prisma } from '../../lib/prisma.js';
 import { updateIfStatus } from '../../lib/workflow.js';
 import { getHistory, getLastEntry, recordAudit } from '../audit/audit.service.js';
+import { notify } from '../notifications/notifications.service.js';
 import { createFirstProfile } from '../profiles/profiles.service.js';
 import { findVisibleRequest, REQUEST_NOT_FOUND, visibleTo } from './requests.access.js';
 import { findMissingFields } from './requests.completeness.js';
 
 const ENTITY = 'RECRUITMENT_REQUEST';
 const EDITABLE = ['DRAFT', 'RETURNED'];
+const SEES_CANDIDATES = ['DRH', 'RECRUITER'];
+const CANDIDATE_ENTITIES = ['APPLICATION', 'DOCUMENT', 'INTERVIEW', 'EVALUATION'];
+const DECISION_LABELS = {
+  APPROVED: 'est approuvée',
+  RETURNED: "est à compléter (elle n'est pas refusée)",
+  REFUSED: 'est refusée',
+};
 const DRH_DECISIONS = ['APPROVED', 'RETURNED', 'REFUSED'];
 
 const include = {
@@ -60,13 +68,22 @@ export async function getRequest(user, id) {
   };
 }
 
-/** The whole recruitment: the request, its profile versions, its strategy and its offer. */
+/** The whole recruitment, from the request to the final decisions. */
 export async function getRequestHistory(user, id) {
   const onlyId = { select: { id: true } };
   const { profiles, strategy, offer } = await findVisibleRequest(user, id, {
     select: { profiles: onlyId, strategy: onlyId, offer: onlyId },
   });
-  return getHistory([id, ...profiles.map((p) => p.id), strategy?.id, offer?.id].filter(Boolean));
+  return getHistory({
+    entityIds: [id, ...profiles.map((p) => p.id), strategy?.id, offer?.id].filter(Boolean),
+    requestId: id,
+    where: {
+      // Who opened which document is in the history of each application.
+      action: { not: 'VIEWED' },
+      // Reasons given about candidates are not for everyone.
+      ...(!SEES_CANDIDATES.includes(user.role) && { entityType: { notIn: CANDIDATE_ENTITIES } }),
+    },
+  });
 }
 
 export function createRequest(user, { locations = [], skills = [], ...data }) {
@@ -142,6 +159,13 @@ export function submitRequest(user, id) {
       status: 'SUBMITTED',
       actorId: user.id,
     });
+    await notify(tx, user, {
+      roles: ['DRH'],
+      type: 'REQUEST_SUBMITTED',
+      message: `Nouvelle demande à examiner : « ${request.title} ».`,
+      requestId: id,
+      entityId: id,
+    });
     return present(request);
   });
 }
@@ -160,6 +184,14 @@ export function decideRequest(user, id, decision, reason) {
     });
     const request = await tx.recruitmentRequest.findUniqueOrThrow({ where: { id }, include });
     if (decision === 'APPROVED') await createFirstProfile(tx, user, request);
+    await notify(tx, user, {
+      users: [request.managerId],
+      roles: decision === 'APPROVED' ? ['RECRUITER'] : [],
+      type: `REQUEST_${decision}`,
+      message: `La demande « ${request.title} » ${DECISION_LABELS[decision]}.`,
+      requestId: id,
+      entityId: id,
+    });
     return present(request);
   });
 }

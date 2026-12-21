@@ -1,0 +1,31 @@
+meta {
+  name: Accept
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/applications/{{applicationId}}/decision
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+body:json {
+  {
+    "decision": "ACCEPTED",
+    "locationId": "{{locationId}}",
+    "reason": "Meilleure évaluation"
+  }
+}
+
+tests {
+  test("is hired in Oran", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.status).to.equal("ACCEPTED");
+    expect(res.body.data.hiredLocation.city).to.equal("Oran");
+  });
+}

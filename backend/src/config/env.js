@@ -6,7 +6,10 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
   JWT_EXPIRES_HOURS: z.coerce.number().positive().default(12),
-  PORT: z.coerce.number().int().default(3000),
+  PORT: z.coerce.number().int().default(4000),
+  UPLOAD_DIR: z.string().min(1).default('uploads'),
+  // Empty: documents are not sent to the AI service.
+  AGENTIC_URL: z.union([z.literal(''), z.url()]).default(''),
   CORS_ORIGINS: z
     .string()
     .default('http://localhost:5173')

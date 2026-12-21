@@ -1,0 +1,33 @@
+meta {
+  name: Preselect
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/offers/{{offerId}}/preselection
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+body:json {
+  {
+    "applicationIds": [
+      "{{applicationId}}",
+      "{{applicationId2}}"
+    ],
+    "decision": "PRESELECTED",
+    "reason": "Profils à rencontrer"
+  }
+}
+
+tests {
+  test("both are preselected", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.updated).to.equal(2);
+  });
+}

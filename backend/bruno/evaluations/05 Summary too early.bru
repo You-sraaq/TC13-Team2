@@ -1,0 +1,22 @@
+meta {
+  name: Summary too early
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/summary/submit
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+tests {
+  test("waits for every evaluation", function () {
+    expect(res.status).to.equal(422);
+    expect(res.body.error.code).to.equal("INCOMPLETE_SUMMARY");
+  });
+}

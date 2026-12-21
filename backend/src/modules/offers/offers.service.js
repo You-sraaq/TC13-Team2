@@ -5,6 +5,7 @@ import { updateIfStatus } from '../../lib/workflow.js';
 import { recordAudit } from '../audit/audit.service.js';
 import { profileInclude } from '../profiles/profiles.service.js';
 import { findVisibleRequest, visibleTo } from '../requests/requests.access.js';
+import { lockRecruitment } from '../requests/requests.lock.js';
 
 const OFFER_NOT_FOUND = 'Offre introuvable.';
 
@@ -76,7 +77,9 @@ export async function getOffer(user, id) {
 
 export function saveOffer(user, requestId, data) {
   return prisma.$transaction(async (tx) => {
-    const { offer } = await findVisibleRequest(user, requestId, { select: { offer: true } }, tx);
+    await findVisibleRequest(user, requestId, { select: { id: true } }, tx);
+    await lockRecruitment(tx, requestId);
+    const offer = await tx.offer.findUnique({ where: { requestId } });
     if (!offer) {
       const created = await tx.offer.create({ data: { ...data, requestId } });
       return finish(tx, user, created.id, 'CREATED');

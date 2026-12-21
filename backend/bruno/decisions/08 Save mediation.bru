@@ -1,0 +1,30 @@
+meta {
+  name: Save mediation
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/applications/{{applicationId2}}/mediation
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+body:json {
+  {
+    "verdict": "REFUSE",
+    "arguments": "La négociation, critère essentiel, reste moyenne."
+  }
+}
+
+tests {
+  test("informs but decides nothing", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.mediation.verdict).to.equal("REFUSE");
+    expect(res.body.data.agreement).to.equal("DISAGREEMENT");
+  });
+}

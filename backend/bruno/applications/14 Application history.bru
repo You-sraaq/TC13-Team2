@@ -1,0 +1,22 @@
+meta {
+  name: Application history
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/applications/{{applicationId}}/history
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+tests {
+  test("records who opened the CV", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.map((e) => e.action)).to.include("VIEWED");
+  });
+}

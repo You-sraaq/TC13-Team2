@@ -1,0 +1,23 @@
+meta {
+  name: Proposed criteria
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/requests/{{requestId}}/grid
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+tests {
+  test("come from the job profile", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.grid).to.equal(null);
+    expect(res.body.data.proposedCriteria.length).to.equal(3);
+  });
+}

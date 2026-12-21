@@ -1,0 +1,29 @@
+meta {
+  name: Same candidate twice
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/offers/{{offerId}}/applications
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+body:multipart-form {
+  firstName: Yasmine
+  lastName: Exemple
+  email: yasmine.exemple@mail.test
+  CV: @file(samples/cv-yasmine.pdf)
+}
+
+tests {
+  test("is refused", function () {
+    expect(res.status).to.equal(409);
+    expect(res.body.error.code).to.equal("ALREADY_APPLIED");
+  });
+}

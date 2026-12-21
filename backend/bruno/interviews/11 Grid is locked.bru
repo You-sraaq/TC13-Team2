@@ -1,0 +1,34 @@
+meta {
+  name: Grid is locked
+  type: http
+  seq: 11
+}
+
+put {
+  url: {{baseUrl}}/requests/{{requestId}}/grid
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+body:json {
+  {
+    "criteria": [
+      {
+        "name": "Autre",
+        "level": "ESSENTIAL",
+        "weight": 1
+      }
+    ]
+  }
+}
+
+tests {
+  test("cannot change any more", function () {
+    expect(res.status).to.equal(409);
+    expect(res.body.error.code).to.equal("GRID_LOCKED");
+  });
+}

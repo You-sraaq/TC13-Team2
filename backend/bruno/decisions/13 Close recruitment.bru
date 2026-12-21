@@ -1,0 +1,28 @@
+meta {
+  name: Close recruitment
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/close
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+body:json {
+  {
+    "reason": "Une nouvelle offre sera publiée"
+  }
+}
+
+tests {
+  test("refuses who is left", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.include({ hired: 1, positions: 3, refusedAtClosing: 1 });
+  });
+}

@@ -1,0 +1,27 @@
+meta {
+  name: Application without CV
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/offers/{{offerId}}/applications
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+body:multipart-form {
+  firstName: Sans
+  lastName: CV
+}
+
+tests {
+  test("is refused", function () {
+    expect(res.status).to.equal(400);
+    expect(res.body.error.code).to.equal("CV_REQUIRED");
+  });
+}

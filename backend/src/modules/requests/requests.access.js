@@ -14,6 +14,7 @@ export function visibleTo(user) {
     case 'DRH':
       return { status: { not: 'DRAFT' } };
     case 'RECRUITER':
+    case 'EVALUATION_COORDINATOR':
       return { status: 'APPROVED' };
     default:
       return { id: { in: [] } };

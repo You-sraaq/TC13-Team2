@@ -1,0 +1,23 @@
+meta {
+  name: AI scope
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/me/scope
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+tests {
+  test("lists what the AI may search for this user", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.role).to.equal("manager");
+    expect(res.body.allowed_application_ids).to.include(bru.getVar("applicationId"));
+  });
+}

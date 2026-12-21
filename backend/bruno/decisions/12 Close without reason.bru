@@ -1,0 +1,26 @@
+meta {
+  name: Close without reason
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/close
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("must explain unfilled posts", function () {
+    expect(res.status).to.equal(422);
+    expect(res.body.error.code).to.equal("REASON_REQUIRED");
+  });
+}

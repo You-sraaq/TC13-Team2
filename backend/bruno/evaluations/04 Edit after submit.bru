@@ -1,0 +1,40 @@
+meta {
+  name: Edit after submit
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/interviews/{{interviewId}}/evaluation
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATOR}}
+}
+
+body:json {
+  {
+    "comment": "Entretien constructif.",
+    "scores": [
+      {
+        "criterionId": "{{criterionId}}",
+        "value": 1,
+        "comment": "Exemples précis."
+      },
+      {
+        "criterionId": "{{criterionId2}}",
+        "value": 1,
+        "comment": "Bases acquises."
+      }
+    ]
+  }
+}
+
+tests {
+  test("is locked", function () {
+    expect(res.status).to.equal(409);
+    expect(res.body.error.code).to.equal("EVALUATION_LOCKED");
+  });
+}

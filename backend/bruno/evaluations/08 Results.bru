@@ -1,0 +1,22 @@
+meta {
+  name: Results
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/requests/{{requestId}}/rounds
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+tests {
+  test("ranks candidates by weighted average", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data[0].results.map((r) => [r.rank, r.average])).to.eql([[1, 4.5], [2, 3.17]]);
+  });
+}

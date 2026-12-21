@@ -1,0 +1,40 @@
+meta {
+  name: Schedule without grid
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/interviews
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATION_COORDINATOR}}
+}
+
+body:json {
+  {
+    "applicationId": "{{applicationId}}",
+    "type": "HR",
+    "startsAt": "2099-01-01T09:00:00Z",
+    "durationMinutes": 60,
+    "place": "Siège",
+    "evaluators": [
+      {
+        "evaluatorId": "{{requestId}}",
+        "criterionIds": [
+          "{{requestId}}"
+        ]
+      }
+    ]
+  }
+}
+
+tests {
+  test("needs the grid first", function () {
+    expect(res.status).to.equal(422);
+    expect(res.body.error.code).to.equal("GRID_MISSING");
+  });
+}

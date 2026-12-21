@@ -1,0 +1,27 @@
+meta {
+  name: Ask the manager
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/applications/{{applicationId2}}/manager-opinion
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+body:json {
+  {
+    "question": "Son expérience en magasin peut-elle convenir ?"
+  }
+}
+
+tests {
+  test("is asked", function () {
+    expect(res.status).to.equal(201);
+  });
+}

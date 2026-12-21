@@ -10,6 +10,7 @@ export const publicUser = {
   lastName: true,
   role: true,
   department: true,
+  skills: true,
   isActive: true,
   createdAt: true,
 };

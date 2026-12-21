@@ -2,7 +2,9 @@ import { AppError, conflict, notFound } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { updateIfStatus } from '../../lib/workflow.js';
 import { getLastEntry, recordAudit } from '../audit/audit.service.js';
+import { notify } from '../notifications/notifications.service.js';
 import { findVisibleRequest } from '../requests/requests.access.js';
+import { lockRecruitment } from '../requests/requests.lock.js';
 
 const ENTITY = 'JOB_PROFILE';
 const EDITABLE = ['DRAFT', 'RETURNED'];
@@ -61,8 +63,14 @@ async function createVersion(tx, user, requestId, version, source) {
 /** Called when the DRH approves a request, inside the same transaction. */
 export const createFirstProfile = (tx, user, request) => createVersion(tx, user, request.id, 1, request);
 
-async function findLatest(tx, user, requestId) {
+/** The latest version, ready to be changed: refused once candidates are evaluated against it. */
+async function lockLatest(tx, user, requestId) {
   await findVisibleRequest(user, requestId, { select: { id: true } }, tx);
+  await lockRecruitment(tx, requestId);
+  const grid = await tx.evaluationGrid.findUnique({ where: { requestId }, select: { lockedAt: true } });
+  if (grid?.lockedAt) {
+    throw conflict('GRID_LOCKED', "La fiche de poste ne peut plus changer : l'évaluation a commencé.");
+  }
   const profile = await tx.jobProfile.findFirst({
     where: { requestId },
     orderBy: { version: 'desc' },
@@ -104,7 +112,7 @@ export async function getProfile(user, requestId) {
 
 export function updateProfile(user, requestId, { skills, ...data }) {
   return prisma.$transaction(async (tx) => {
-    const { id } = await findLatest(tx, user, requestId);
+    const { id } = await lockLatest(tx, user, requestId);
     await changeProfile(tx, id, EDITABLE, data);
     if (skills) {
       await tx.profileSkill.deleteMany({ where: { profileId: id } });
@@ -118,7 +126,7 @@ export function updateProfile(user, requestId, { skills, ...data }) {
 
 export function submitProfile(user, requestId) {
   return prisma.$transaction(async (tx) => {
-    const { id } = await findLatest(tx, user, requestId);
+    const { id } = await lockLatest(tx, user, requestId);
     await changeProfile(tx, id, EDITABLE, { status: 'SUBMITTED' });
     // Checked on the locked row; throwing rolls the status change back.
     const profile = await reload(tx, id);
@@ -127,6 +135,13 @@ export function submitProfile(user, requestId) {
       throw new AppError(422, 'INCOMPLETE_PROFILE', 'La fiche de poste est incomplète.', missing);
     }
     await audit(tx, user, profile, 'SUBMITTED');
+    await notify(tx, user, {
+      roles: ['DRH'],
+      type: 'PROFILE_SUBMITTED',
+      message: `Fiche de poste à valider : « ${profile.title} » (version ${profile.version}).`,
+      requestId,
+      entityId: id,
+    });
     return present(profile);
   });
 }
@@ -134,7 +149,7 @@ export function submitProfile(user, requestId) {
 /** decision: APPROVED or RETURNED */
 export function decideProfile(user, requestId, decision, reason) {
   return prisma.$transaction(async (tx) => {
-    const { id } = await findLatest(tx, user, requestId);
+    const { id } = await lockLatest(tx, user, requestId);
     await changeProfile(tx, id, ['SUBMITTED'], { status: decision });
     if (decision === 'APPROVED') {
       const previous = await tx.jobProfile.findFirst({
@@ -150,6 +165,13 @@ export function decideProfile(user, requestId, decision, reason) {
     }
     const profile = await reload(tx, id);
     await audit(tx, user, profile, decision, reason);
+    await notify(tx, user, {
+      roles: ['RECRUITER'],
+      type: `PROFILE_${decision}`,
+      message: `Fiche de poste « ${profile.title} » ${decision === 'APPROVED' ? 'validée' : 'à corriger'}.`,
+      requestId,
+      entityId: id,
+    });
     return present(profile);
   });
 }
@@ -157,7 +179,7 @@ export function decideProfile(user, requestId, decision, reason) {
 /** Two simultaneous calls cannot both succeed: (requestId, version) is unique. */
 export function createNewVersion(user, requestId) {
   return prisma.$transaction(async (tx) => {
-    const latest = await findLatest(tx, user, requestId);
+    const latest = await lockLatest(tx, user, requestId);
     if (latest.status !== 'APPROVED') {
       throw conflict('VERSION_IN_PROGRESS', `La version ${latest.version} n'est pas encore validée.`);
     }

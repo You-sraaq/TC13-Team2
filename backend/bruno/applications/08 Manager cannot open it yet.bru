@@ -1,0 +1,21 @@
+meta {
+  name: Manager cannot open it yet
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/documents/{{documentId}}/file
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+tests {
+  test("is hidden before preselection", function () {
+    expect(res.status).to.equal(404);
+  });
+}

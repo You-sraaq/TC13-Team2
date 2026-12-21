@@ -1,0 +1,22 @@
+meta {
+  name: Dashboard
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/dashboard
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+tests {
+  test("counts by status", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.applications.ACCEPTED).to.be.at.least(1);
+  });
+}

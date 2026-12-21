@@ -1,0 +1,27 @@
+meta {
+  name: Second candidate confirms
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/interviews/{{interviewId2}}/candidate-reply
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATION_COORDINATOR}}
+}
+
+body:json {
+  {
+    "reply": "CONFIRMED"
+  }
+}
+
+tests {
+  test("is confirmed", function () {
+    expect(res.status).to.equal(200);
+  });
+}

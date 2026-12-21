@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { idParamSchema } from '../../lib/schemas.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
+import { offerApplicationRoutes } from '../applications/applications.routes.js';
 import { listOffersSchema, offerSchema } from './offers.schemas.js';
 import * as service from './offers.service.js';
 
@@ -20,7 +21,7 @@ requestOfferRoutes.put(
 );
 
 const router = Router();
-router.use(requireAuth, requireRole('MANAGER', 'DRH', 'RECRUITER'));
+router.use(requireAuth, requireRole('MANAGER', 'DRH', 'RECRUITER', 'EVALUATION_COORDINATOR'));
 
 router.get('/', validate({ query: listOffersSchema }), async (req, res) => {
   res.json(await service.listOffers(req.user, req.valid.query));
@@ -34,5 +35,7 @@ router.post('/:id/publish', recruiter, withId, async (req, res) => {
 router.post('/:id/close', recruiter, withId, async (req, res) => {
   res.json({ data: await service.closeOffer(req.user, req.valid.params.id) });
 });
+
+router.use('/:id', offerApplicationRoutes);
 
 export default router;
