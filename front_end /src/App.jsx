@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { LandingPage } from "./components/LandingPage.jsx";
+import { TRANSLATIONS } from "./i18n/translations.js";
 import CreateAccountFlow from "./pages/CreateAccountFlow.jsx";
 import SignIn from "./pages/SignIn.jsx";
+import { handleOAuthCallback } from "./utils/authProviders.js";
 
 function getRoute() {
   const { pathname, hash } = window.location;
@@ -10,11 +13,16 @@ function getRoute() {
   if (pathname === "/create-account" || hash === "#create-account") {
     return "create-account-step-1";
   }
-  return "sign-in";
+  if (pathname === "/sign-in" || hash === "#sign-in") {
+    return "sign-in";
+  }
+  return "landing";
 }
 
 export default function App() {
   const [route, setRoute] = useState(getRoute);
+  const [lang, setLang] = useState("fr");
+  const [oauthResult, setOauthResult] = useState(null);
 
   useEffect(() => {
     const syncRoute = () => setRoute(getRoute());
@@ -26,20 +34,51 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!window.location.pathname.startsWith("/auth/callback/")) return;
+
+    handleOAuthCallback()
+      .then((result) => setOauthResult(result))
+      .catch((err) =>
+        setOauthResult({ error: err?.message || "Authentication failed." })
+      )
+      .finally(() => {
+        window.history.replaceState({}, "", "/sign-in");
+        setRoute("sign-in");
+      });
+  }, []);
+
   function navigate(path) {
     window.history.pushState({}, "", path);
     setRoute(getRoute());
+    window.scrollTo(0, 0);
+  }
+
+  if (route === "landing") {
+    return (
+      <LandingPage
+        lang={lang}
+        t={TRANSLATIONS[lang]}
+        onChangeLang={setLang}
+        onSignIn={() => navigate("/sign-in")}
+      />
+    );
   }
 
   if (route === "sign-in") {
-    return <SignIn onNavigateCreateAccount={() => navigate("/create-account")} />;
+    return (
+      <SignIn
+        oauthResult={oauthResult}
+        onNavigateCreateAccount={() => navigate("/create-account")}
+      />
+    );
   }
 
   return (
     <CreateAccountFlow
       step={route === "create-account-step-2" ? 2 : 1}
       onNavigateStep2={() => navigate("/create-account/step-2")}
-      onNavigateSignIn={() => navigate("/")}
+      onNavigateSignIn={() => navigate("/sign-in")}
     />
   );
 }

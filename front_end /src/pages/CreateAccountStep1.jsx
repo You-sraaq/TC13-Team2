@@ -10,7 +10,6 @@ import {
   EyeOffIcon,
   SOCIAL_PROVIDERS,
 } from "../components/CreateAccountIcons.jsx";
-import { redirectToProvider } from "../utils/authProviders.js";
 import "../styles/create-account.css";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -84,7 +83,9 @@ export default function CreateAccountStep1({
             className="btn-social-circle"
             aria-label={label}
             title={label}
-            onClick={() => redirectToProvider(id)}
+            onClick={() =>
+              setStatus(`Selected ${id}. Use "Continue with ${id}" on Sign in or sign up with email below.`)
+            }
           >
             <Icon />
           </button>
