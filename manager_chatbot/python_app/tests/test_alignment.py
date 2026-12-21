@@ -37,7 +37,7 @@ class AlignmentTests(unittest.TestCase):
 
     def test_steps2_to_6_fastapi_langgraph_auth_and_rag_handoff(self) -> None:
         env = load_env(
-            overrides={"LLM_PROVIDER": "mock", "AUTH_MODE": "dev"},
+            overrides={"LLM_PROVIDER": "mock", "AUTH_MODE": "dev", "ALLOW_MOCK_SCOPE": "true"},
             dotenv_path="nonexistent.env",
             environ={},
         )
@@ -144,7 +144,12 @@ class AlignmentTests(unittest.TestCase):
         self.assertEqual(attempts["n"], 2)
 
         env = load_env(
-            overrides={"LLM_PROVIDER": "mock", "AUTH_MODE": "dev", "MAX_TURNS_PER_REQUEST": "2"},
+            overrides={
+                "LLM_PROVIDER": "mock",
+                "AUTH_MODE": "dev",
+                "ALLOW_MOCK_SCOPE": "true",
+                "MAX_TURNS_PER_REQUEST": "2",
+            },
             dotenv_path="nonexistent.env",
             environ={},
         )
@@ -209,9 +214,11 @@ class AlignmentTests(unittest.TestCase):
         fake_resp = MagicMock()
         fake_resp.status_code = 200
         fake_resp.json.return_value = {
-            "user_id": "samira-jwt",
-            "role": "hr_director",
-            "department": "RH",
+            "data": {
+                "id": "samira-jwt",
+                "role": "DRH",
+                "department": "RH",
+            }
         }
         fake_client = MagicMock()
         fake_client.__aenter__ = AsyncMock(return_value=fake_client)
@@ -223,6 +230,15 @@ class AlignmentTests(unittest.TestCase):
         self.assertEqual(user.id, "samira-jwt")
         self.assertEqual(user.role, "drh")
         self.assertEqual(user.department, "RH")
+
+        # Default ALLOW_MOCK_SCOPE must be False and reject X-Dev-Role: admin impersonation
+        default_env = load_env(overrides={}, dotenv_path="nonexistent.env", environ={})
+        self.assertFalse(default_env.allow_mock_scope)
+        self.assertEqual(default_env.backend_base_url, "http://localhost:4000")
+        from fastapi import HTTPException
+        with self.assertRaises(HTTPException) as unauth:
+            asyncio.run(resolve_auth_user(env=default_env, x_dev_user_id="attacker", x_dev_role="admin"))
+        self.assertEqual(unauth.exception.status_code, 401)
 
 
 if __name__ == "__main__":

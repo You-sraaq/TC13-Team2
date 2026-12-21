@@ -23,6 +23,7 @@ class PostgresPersistenceTests(unittest.TestCase):
             overrides={
                 "LLM_PROVIDER": "mock",
                 "AUTH_MODE": "dev",
+                "ALLOW_MOCK_SCOPE": "true",
                 "DATABASE_URL": dsn,
             },
             dotenv_path="nonexistent.env",

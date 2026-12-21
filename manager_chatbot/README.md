@@ -10,7 +10,7 @@ Stage 1–2 conversational intake agent aligned with the `agentic/` RAG stack (*
 - **Orchestration:** `LangGraph` `StateGraph` (`COLLECT → CHECK → CLARIFY / REVIEW / CONFIRM → FINALIZE`) with deterministic `validators.py` guards
 - **LLM Router:** Unified `LangChainChatProvider` supporting `openai` (ETIC `Qwen4-35B-A3B`), `gemini`, `groq`, and `mock`
 - **Persistence:** PostgreSQL (`psycopg_pool` + `JSONB` + DB `CHECK` constraint blocking unconfirmed `ready_for_drh`), with SQLite fallback when `DATABASE_URL` is unset
-- **Auth:** Backend `/me/scope` JWT resolution with `X-Dev-*` / `x-user-*` dev fallback (`hr_director` ↔ `drh` normalized)
+- **Auth:** Backend `/api/auth/me` JWT verification (`BACKEND_BASE_URL=http://localhost:4000`, `ALLOW_MOCK_SCOPE=false` by default) with opt-in `X-Dev-*` / `x-user-*` dev fallback (`MANAGER` ↔ `manager`, `DRH` / `hr_director` ↔ `drh`)
 - **Session-3 Controls:** `<manager_input>` spotlighting, bounded exponential backoff + jitter on transient errors, 1-time JSON repair, per-turn token/latency telemetry, and per-session turn/token budgets
 - **Stage 3/6 Handoff:** `GET /api/recruitment-requests/{id}/rag-handoff` maps `required` → `essential_skills`, `acquirable` → `trainable_skills`, and `version` → `jd_version_id` (`jd-v{version}`)
 
@@ -19,7 +19,7 @@ Stage 1–2 conversational intake agent aligned with the `agentic/` RAG stack (*
 ## Quick Start
 
 ```powershell
-# 1. Start PostgreSQL (shared with agentic/ if already running)
+# 1. Start PostgreSQL (shares container `doxa-agentic-postgres` and port 5432 with `agentic/` — start only ONE)
 docker compose -f .\manager_chatbot\docker-compose.yml up -d
 
 # 2. Configure env

@@ -175,7 +175,7 @@ class EdgeCasesAndFixesTests(unittest.IsolatedAsyncioTestCase):
                 requests=RequestRepository(conn.db),
                 messages=MessageRepository(conn.db),
             )
-            env = load_env(overrides={"LLM_PROVIDER": "mock", "AUTH_MODE": "dev"}, dotenv_path="nonexistent.env", environ={})
+            env = load_env(overrides={"LLM_PROVIDER": "mock", "AUTH_MODE": "dev", "ALLOW_MOCK_SCOPE": "true"}, dotenv_path="nonexistent.env", environ={})
             client = TestClient(create_app(env=env, service=svc))
             mgr1 = {"X-Dev-User-Id": "mgr-victim", "X-Dev-Role": "manager"}
             mgr2 = {"X-Dev-User-Id": "mgr-attacker", "X-Dev-Role": "manager"}

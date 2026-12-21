@@ -36,8 +36,8 @@ class AppEnv:
     groq_model: str = "llama-3.3-70b-versatile"
     auth_mode: str = "dev"
     api_auth_token: str = ""
-    backend_base_url: str = "http://localhost:8000"
-    allow_mock_scope: bool = True
+    backend_base_url: str = "http://localhost:4000"
+    allow_mock_scope: bool = False
     cors_allowed_origins: str = "http://localhost:3000,http://localhost:5173"
     cors_origins: tuple[str, ...] = ()
 
@@ -108,9 +108,9 @@ def load_env(
     groq_model = (merged.get("GROQ_MODEL") or "llama-3.3-70b-versatile").strip()
     api_auth_token = (merged.get("API_AUTH_TOKEN") or "").strip()
     gemini_api_key = (merged.get("GEMINI_API_KEY") or "").strip()
-    backend_base_url = (merged.get("BACKEND_BASE_URL") or "http://localhost:8000").strip()
-    raw_mock_scope = (merged.get("ALLOW_MOCK_SCOPE") or "true").strip().lower()
-    allow_mock_scope = raw_mock_scope not in {"0", "false", "no"}
+    backend_base_url = (merged.get("BACKEND_BASE_URL") or "http://localhost:4000").strip()
+    raw_mock_scope = (merged.get("ALLOW_MOCK_SCOPE") or "false").strip().lower()
+    allow_mock_scope = raw_mock_scope in {"1", "true", "yes"}
 
     if node_env not in {"development", "production", "test"}:
         raise ConfigurationError("Invalid environment configuration: NODE_ENV: unsupported value.")
