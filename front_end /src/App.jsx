@@ -1,104 +1,31 @@
 import { useState } from "react";
 
 // Direct component imports (avoid barrel files per `bundle-barrel-imports`).
-import { DoxaLogo } from "./components/AuthIcons.jsx";
-import { SignInView } from "./components/SignInView.jsx";
-import { ForgotPasswordView } from "./components/ForgotPasswordView.jsx";
+import { LandingPage } from "./components/LandingPage.jsx";
+import { AuthPage } from "./components/AuthPage.jsx";
+import { TRANSLATIONS } from "./i18n/translations.js";
 
 /**
- * Doxa Sign-in Page (Root Component)
- *
- * Keeps top-level auth state ("identifier" -> "password" -> "forgot")
- * and delegates UI rendering to `SignInView` and `ForgotPasswordView`.
+ * Root component: switches cleanly between the 4-section Landing Page
+ * and the Sign-in / Forgotten Password flow, and holds the active UI language.
  */
 export default function App() {
-  const [step, setStep] = useState("identifier");
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
+  const [page, setPage] = useState("landing");
+  const [lang, setLang] = useState("fr");
 
-  // Derived booleans during render (`rerender-derived-state-no-effect`).
-  const isPasswordStep = step === "password";
-  const isForgotStep = step === "forgot";
-
-  function handleSubmit(e) {
-    e.preventDefault();
-
-    if (!isPasswordStep) {
-      const value = identifier.trim();
-      if (!value) {
-        setError("Please enter your email address or mobile phone number.");
-        setStatus("");
-        return;
-      }
-
-      setError("");
-      setStatus("");
-      setStep("password");
-      return;
-    }
-
-    if (!password) {
-      setError("Please enter your password.");
-      setStatus("");
-      return;
-    }
-
-    setError("");
-    setStatus(`Signing in as "${identifier.trim()}"…`);
+  function navigateTo(nextPage) {
+    setPage(nextPage);
+    window.scrollTo(0, 0);
   }
 
-  function handleAction(message) {
-    setError("");
-    setStatus(message);
-  }
-
-  function updateField(setter, nextValue) {
-    setter(nextValue);
-    if (error) setError("");
-  }
-
-  function goToStep(nextStep) {
-    setError("");
-    setStatus("");
-    if (nextStep === "identifier") setPassword("");
-    setStep(nextStep);
-  }
-
-  return (
-    <main className="auth-page">
-      <section className="auth-card" aria-labelledby="signin-title">
-        <DoxaLogo />
-
-        {isForgotStep ? (
-          <ForgotPasswordView
-            onConfirm={(code) =>
-              handleAction(`Verified OTP "${code}" for "${identifier.trim()}"…`)
-            }
-            onBack={() => goToStep("password")}
-            onSignIn={() => goToStep("identifier")}
-          />
-        ) : (
-          <SignInView
-            isPasswordStep={isPasswordStep}
-            value={isPasswordStep ? password : identifier}
-            error={error}
-            onChange={(nextValue) =>
-              updateField(isPasswordStep ? setPassword : setIdentifier, nextValue)
-            }
-            onSubmit={handleSubmit}
-            onForgotPassword={() => goToStep("forgot")}
-            onAction={handleAction}
-          />
-        )}
-
-        {status ? (
-          <p className="auth-status" role="status">
-            {status}
-          </p>
-        ) : null}
-      </section>
-    </main>
+  return page === "signin" ? (
+    <AuthPage onBackToHome={() => navigateTo("landing")} />
+  ) : (
+    <LandingPage
+      lang={lang}
+      t={TRANSLATIONS[lang]}
+      onChangeLang={setLang}
+      onSignIn={() => navigateTo("signin")}
+    />
   );
 }
