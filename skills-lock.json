@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "expressjs-development": {
+      "commit": "1861cc9720d5656410415e5c19b06bef3e4609e8",
+      "computedHash": "d33fe67e64744ca70559c94ddd4411e93316f9f6e1dfe318f75ddc5dc5a1057d",
+      "skillPath": "plugins/luxor-backend-toolkit/skills/expressjs-development/SKILL.md",
+      "source": "manutej/luxor-claude-marketplace",
+      "sourceType": "github"
+    },
+    "grill-me": {
+      "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+      "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",
+      "skillPath": "skills/productivity/grill-me/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
