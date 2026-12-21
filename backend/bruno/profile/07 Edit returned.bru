@@ -1,0 +1,40 @@
+meta {
+  name: Edit returned
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{baseUrl}}/requests/{{requestId}}/profile
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+body:json {
+  {
+    "skills": [
+      {
+        "name": "Français",
+        "level": "ESSENTIAL"
+      },
+      {
+        "name": "Anglais B2",
+        "level": "ESSENTIAL"
+      },
+      {
+        "name": "CRM",
+        "level": "TRAINABLE"
+      }
+    ]
+  }
+}
+
+tests {
+  test("can be corrected", function () {
+    expect(res.status).to.equal(200);
+  });
+}

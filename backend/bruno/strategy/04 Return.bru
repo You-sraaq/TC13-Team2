@@ -1,0 +1,27 @@
+meta {
+  name: Return
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/strategy/return
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+body:json {
+  {
+    "reason": "Ajoutez les réseaux professionnels."
+  }
+}
+
+tests {
+  test("is returned", function () {
+    expect(res.status).to.equal(200);
+  });
+}

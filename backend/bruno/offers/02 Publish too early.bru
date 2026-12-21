@@ -1,0 +1,23 @@
+meta {
+  name: Publish too early
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/offers/{{offerId}}/publish
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+tests {
+  test("names what is not approved yet", function () {
+    expect(res.status).to.equal(422);
+    expect(res.body.error.code).to.equal("NOT_READY_TO_PUBLISH");
+    expect(res.body.error.details.map((e) => e.field)).to.eql(["strategy"]);
+  });
+}

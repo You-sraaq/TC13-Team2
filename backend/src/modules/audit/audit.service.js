@@ -2,6 +2,8 @@ import { prisma } from '../../lib/prisma.js';
 
 const auditFields = {
   id: true,
+  entityType: true,
+  entityId: true,
   action: true,
   status: true,
   reason: true,
@@ -11,11 +13,14 @@ const auditFields = {
 
 /** Always pass the transaction client, so the action and its trace are saved together. */
 export const recordAudit = (tx, { entityType, entityId, action, status, reason, actorId }) =>
-  tx.auditLog.create({ data: { entityType, entityId, action, status, reason, actorId } });
+  tx.auditLog.create({
+    // Explicit date: inside a transaction, the database would give every entry the same one.
+    data: { entityType, entityId, action, status, reason, actorId, createdAt: new Date() },
+  });
 
-export const getHistory = (entityType, entityId) =>
+export const getHistory = (entityIds) =>
   prisma.auditLog.findMany({
-    where: { entityType, entityId },
+    where: { entityId: { in: entityIds } },
     select: auditFields,
     orderBy: { createdAt: 'asc' },
   });

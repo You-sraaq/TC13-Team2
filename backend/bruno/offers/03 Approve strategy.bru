@@ -1,0 +1,21 @@
+meta {
+  name: Approve strategy
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/strategy/approve
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+tests {
+  test("is approved", function () {
+    expect(res.status).to.equal(200);
+  });
+}

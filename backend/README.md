@@ -52,6 +52,23 @@ Password: the value of `SEED_PASSWORD`.
 | POST | /api/requests/:id/approve | DRH, if SUBMITTED |
 | POST | /api/requests/:id/return | DRH, if SUBMITTED, `{ "reason" }` required |
 | POST | /api/requests/:id/refuse | DRH, if SUBMITTED, `{ "reason" }` required |
+| GET | /api/requests/:id/profile | Same as the request |
+| GET | /api/requests/:id/profile/versions | Same as the request |
+| PATCH | /api/requests/:id/profile | Recruiter, if DRAFT or RETURNED |
+| POST | /api/requests/:id/profile/submit | Recruiter |
+| POST | /api/requests/:id/profile/approve | DRH |
+| POST | /api/requests/:id/profile/return | DRH, `{ "reason" }` required |
+| POST | /api/requests/:id/profile/new-version | Recruiter, if the latest version is APPROVED |
+| GET | /api/requests/:id/strategy | Same as the request, `null` if none yet |
+| PUT | /api/requests/:id/strategy | Recruiter, if none, DRAFT or RETURNED |
+| POST | /api/requests/:id/strategy/submit | Recruiter |
+| POST | /api/requests/:id/strategy/approve | DRH |
+| POST | /api/requests/:id/strategy/return | DRH, `{ "reason" }` required |
+| PUT | /api/requests/:id/offer | Recruiter, if none, DRAFT or PUBLISHED |
+| GET | /api/offers?status=&requestId=&search=&sort=&page=&limit= | Same as the request |
+| GET | /api/offers/:id | Same as the request |
+| POST | /api/offers/:id/publish | Recruiter, if DRAFT |
+| POST | /api/offers/:id/close | Recruiter, if PUBLISHED |
 
 ### Recruitment requests
 
@@ -72,6 +89,34 @@ Password: the value of `SEED_PASSWORD`.
 - `missingFields` (`[{ field, message }]`) lists what still blocks submission. Submitting too early answers 422 `INCOMPLETE_REQUEST` with the same list in `details`.
 - `RETURNED` can be corrected and resubmitted; `REFUSED` is final. `lastDecision` gives the reason.
 - A request you may not see answers 404. An action that does not fit the status answers 409 `INVALID_STATUS`.
+
+- `/history` covers the whole recruitment: request, profile versions, strategy and offer. `entityType` tells them apart.
+
+### Job profile
+
+- Approving a request creates version 1 from it. The recruiter adds `qualifications` (at least one) and submits it.
+- `GET /profile` returns `{ latest, approved }`: the version being worked on and the one in force. Either can be `null`.
+- An approved version is locked. `new-version` copies it; the old one stays in force until the DRH approves the new one, then becomes `SUPERSEDED`.
+- Submitting too early answers 422 `INCOMPLETE_PROFILE`.
+
+### Search strategy
+
+```json
+{ "channels": ["JOB_PLATFORM", "AGENCY"], "agencyName": "Cabinet X", "justification": "Profil rare" }
+```
+
+Channels: `INTERNAL`, `JOB_PLATFORM`, `PROFESSIONAL_NETWORK`, `AGENCY`. `agencyName` is required with `AGENCY` and refused without it.
+
+### Offer
+
+```json
+{ "title": "Chargé de clientèle (H/F)", "content": "...", "conditions": "CDI, temps plein", "requiredDocuments": ["CV", "COVER_LETTER"] }
+```
+
+- Documents: `CV` (always required), `COVER_LETTER`, `DIPLOMA`, `CERTIFICATE`, `PORTFOLIO`.
+- `locations`, `positions` and `desiredStartDate` come from the request and cannot be sent.
+- Publishing answers 422 `NOT_READY_TO_PUBLISH` until the profile and strategy are approved; `details` names what is missing.
+- `profile` is the exact version the offer was published with. `isOutdated` means a newer one was approved: saving the offer again links it to that version.
 
 ## Tests
 

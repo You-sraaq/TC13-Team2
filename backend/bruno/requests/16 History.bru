@@ -17,7 +17,7 @@ auth:bearer {
 tests {
   test("retraces every action in order", function () {
     expect(res.status).to.equal(200);
-    expect(res.body.data.map((e) => e.action)).to.eql([
+    expect(res.body.data.filter((e) => e.entityType === "RECRUITMENT_REQUEST").map((e) => e.action)).to.eql([
       "CREATED", "UPDATED", "SUBMITTED", "RETURNED", "UPDATED", "SUBMITTED", "APPROVED",
     ]);
     expect(res.body.data[3].actor.role).to.equal("DRH");

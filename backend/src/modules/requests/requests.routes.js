@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
-import { idParamSchema } from '../../lib/schemas.js';
+import { idParamSchema, reasonSchema } from '../../lib/schemas.js';
+import { requestOfferRoutes } from '../offers/offers.routes.js';
+import profileRoutes from '../profiles/profiles.routes.js';
+import strategyRoutes from '../strategies/strategies.routes.js';
 import {
   createRequestSchema,
   listRequestsSchema,
-  reasonSchema,
   updateRequestSchema,
 } from './requests.schemas.js';
 import * as service from './requests.service.js';
@@ -58,5 +60,9 @@ router.post('/:id/refuse', drh, withReason, async (req, res) => {
   const { params, body } = req.valid;
   res.json({ data: await service.decideRequest(req.user, params.id, 'REFUSED', body.reason) });
 });
+
+router.use('/:id/profile', profileRoutes);
+router.use('/:id/strategy', strategyRoutes);
+router.use('/:id/offer', requestOfferRoutes);
 
 export default router;

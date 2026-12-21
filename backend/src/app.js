@@ -7,6 +7,7 @@ import { AppError } from './lib/errors.js';
 import { prisma } from './lib/prisma.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import authRoutes from './modules/auth/auth.routes.js';
+import offersRoutes from './modules/offers/offers.routes.js';
 import requestsRoutes from './modules/requests/requests.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
 
@@ -29,6 +30,7 @@ app.get('/api/health', async (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/requests', requestsRoutes);
+app.use('/api/offers', offersRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

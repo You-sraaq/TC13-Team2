@@ -1,0 +1,31 @@
+meta {
+  name: Agency without name
+  type: http
+  seq: 1
+}
+
+put {
+  url: {{baseUrl}}/requests/{{requestId}}/strategy
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+body:json {
+  {
+    "channels": [
+      "AGENCY"
+    ],
+    "justification": "Profil rare."
+  }
+}
+
+tests {
+  test("the agency name is required", function () {
+    expect(res.status).to.equal(400);
+    expect(res.body.error.details[0].field).to.equal("agencyName");
+  });
+}

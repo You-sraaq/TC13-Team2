@@ -1,6 +1,10 @@
-import { AppError, conflict, notFound } from '../../lib/errors.js';
+import { AppError } from '../../lib/errors.js';
+import { pageArgs, pageInfo } from '../../lib/pagination.js';
 import { prisma } from '../../lib/prisma.js';
+import { updateIfStatus } from '../../lib/workflow.js';
 import { getHistory, getLastEntry, recordAudit } from '../audit/audit.service.js';
+import { createFirstProfile } from '../profiles/profiles.service.js';
+import { findVisibleRequest, REQUEST_NOT_FOUND, visibleTo } from './requests.access.js';
 import { findMissingFields } from './requests.completeness.js';
 
 const ENTITY = 'RECRUITMENT_REQUEST';
@@ -13,20 +17,6 @@ const include = {
   skills: { select: { id: true, name: true, level: true }, orderBy: [{ level: 'asc' }, { name: 'asc' }] },
 };
 
-/** Which requests each role may see. Anything outside this filter answers 404. */
-function visibleTo(user) {
-  switch (user.role) {
-    case 'MANAGER':
-      return { managerId: user.id };
-    case 'DRH':
-      return { status: { not: 'DRAFT' } };
-    case 'RECRUITER':
-      return { status: 'APPROVED' };
-    default:
-      return { id: { in: [] } };
-  }
-}
-
 const present = ({ managerId, ...request }) => ({
   ...request,
   positions: request.locations.reduce((total, location) => total + location.positions, 0),
@@ -38,57 +28,30 @@ const presentWithMissing = (request) => ({
   missingFields: EDITABLE.includes(request.status) ? findMissingFields(request) : [],
 });
 
-async function findVisible(user, id) {
-  const request = await prisma.recruitmentRequest.findFirst({
+const changeRequest = (tx, user, id, from, data) =>
+  updateIfStatus(tx.recruitmentRequest, {
     where: { AND: [{ id }, visibleTo(user)] },
-    include,
+    from,
+    data,
+    missing: REQUEST_NOT_FOUND,
   });
-  if (!request) throw notFound('Demande introuvable.');
-  return request;
-}
 
-/**
- * Changes a request only if it is visible to the user and still in one of the `from` statuses.
- * The conditional update locks the row, so of two simultaneous actions only the first succeeds.
- */
-async function updateIfStatus(tx, user, id, from, data) {
-  const { count } = await tx.recruitmentRequest.updateMany({
-    where: { AND: [{ id }, visibleTo(user), { status: { in: from } }] },
-    data: { ...data, updatedAt: new Date() },
-  });
-  if (count === 1) return;
-  const current = await tx.recruitmentRequest.findFirst({
-    where: { AND: [{ id }, visibleTo(user)] },
-    select: { status: true },
-  });
-  if (!current) throw notFound('Demande introuvable.');
-  throw conflict('INVALID_STATUS', `Action impossible : la demande est au statut ${current.status}.`);
-}
-
-export async function listRequests(user, { status, managerId, search, sort, page, limit }) {
+export async function listRequests(user, { status, managerId, search, ...paging }) {
   const where = {
     AND: [
       visibleTo(user),
       { status, managerId, title: search && { contains: search, mode: 'insensitive' } },
     ],
   };
-  const descending = sort.startsWith('-');
-  const field = descending ? sort.slice(1) : sort;
   const [rows, total] = await prisma.$transaction([
-    prisma.recruitmentRequest.findMany({
-      where,
-      include,
-      orderBy: [{ [field]: descending ? 'desc' : 'asc' }, { id: 'asc' }],
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
+    prisma.recruitmentRequest.findMany({ where, include, ...pageArgs(paging) }),
     prisma.recruitmentRequest.count({ where }),
   ]);
-  return { data: rows.map(present), pagination: { page, limit, total, pages: Math.ceil(total / limit) } };
+  return { data: rows.map(present), pagination: pageInfo(paging, total) };
 }
 
 export async function getRequest(user, id) {
-  const request = await findVisible(user, id);
+  const request = await findVisibleRequest(user, id, { include });
   const decided = DRH_DECISIONS.includes(request.status);
   return {
     ...presentWithMissing(request),
@@ -97,9 +60,13 @@ export async function getRequest(user, id) {
   };
 }
 
+/** The whole recruitment: the request, its profile versions, its strategy and its offer. */
 export async function getRequestHistory(user, id) {
-  await findVisible(user, id);
-  return getHistory(ENTITY, id);
+  const onlyId = { select: { id: true } };
+  const { profiles, strategy, offer } = await findVisibleRequest(user, id, {
+    select: { profiles: onlyId, strategy: onlyId, offer: onlyId },
+  });
+  return getHistory([id, ...profiles.map((p) => p.id), strategy?.id, offer?.id].filter(Boolean));
 }
 
 export function createRequest(user, { locations = [], skills = [], ...data }) {
@@ -121,7 +88,7 @@ export function createRequest(user, { locations = [], skills = [], ...data }) {
 
 export function updateRequest(user, id, { locations, skills, ...data }) {
   return prisma.$transaction(async (tx) => {
-    await updateIfStatus(tx, user, id, EDITABLE, data);
+    await changeRequest(tx, user, id, EDITABLE, data);
     if (locations) {
       await tx.requestLocation.deleteMany({ where: { requestId: id } });
       await tx.requestLocation.createMany({
@@ -147,7 +114,7 @@ export function updateRequest(user, id, { locations, skills, ...data }) {
 /** Drafts have never been submitted, so nobody else has seen them. */
 export function deleteDraft(user, id) {
   return prisma.$transaction(async (tx) => {
-    await updateIfStatus(tx, user, id, ['DRAFT'], {});
+    await changeRequest(tx, user, id, ['DRAFT'], {});
     await tx.recruitmentRequest.delete({ where: { id } });
     await recordAudit(tx, {
       entityType: ENTITY,
@@ -161,7 +128,7 @@ export function deleteDraft(user, id) {
 
 export function submitRequest(user, id) {
   return prisma.$transaction(async (tx) => {
-    await updateIfStatus(tx, user, id, EDITABLE, { status: 'SUBMITTED', submittedAt: new Date() });
+    await changeRequest(tx, user, id, EDITABLE, { status: 'SUBMITTED', submittedAt: new Date() });
     // Checked on the locked row; throwing rolls the status change back.
     const request = await tx.recruitmentRequest.findUniqueOrThrow({ where: { id }, include });
     const missing = findMissingFields(request);
@@ -182,7 +149,7 @@ export function submitRequest(user, id) {
 /** decision: APPROVED, RETURNED or REFUSED */
 export function decideRequest(user, id, decision, reason) {
   return prisma.$transaction(async (tx) => {
-    await updateIfStatus(tx, user, id, ['SUBMITTED'], { status: decision });
+    await changeRequest(tx, user, id, ['SUBMITTED'], { status: decision });
     await recordAudit(tx, {
       entityType: ENTITY,
       entityId: id,
@@ -191,6 +158,8 @@ export function decideRequest(user, id, decision, reason) {
       reason,
       actorId: user.id,
     });
-    return present(await tx.recruitmentRequest.findUniqueOrThrow({ where: { id }, include }));
+    const request = await tx.recruitmentRequest.findUniqueOrThrow({ where: { id }, include });
+    if (decision === 'APPROVED') await createFirstProfile(tx, user, request);
+    return present(request);
   });
 }

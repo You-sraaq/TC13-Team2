@@ -1,0 +1,21 @@
+meta {
+  name: Resubmit
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/profile/submit
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+tests {
+  test("is submitted again", function () {
+    expect(res.status).to.equal(200);
+  });
+}

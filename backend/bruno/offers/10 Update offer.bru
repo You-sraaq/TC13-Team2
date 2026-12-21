@@ -1,0 +1,36 @@
+meta {
+  name: Update offer
+  type: http
+  seq: 10
+}
+
+put {
+  url: {{baseUrl}}/requests/{{requestId}}/offer
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+body:json {
+  {
+    "title": "Chargé de clientèle Ouest (H/F)",
+    "content": "Rejoignez l'équipe commerciale de Doxa pour développer notre portefeuille dans l'Ouest.",
+    "conditions": "CDI, temps plein, déplacements ponctuels.",
+    "requiredDocuments": [
+      "CV",
+      "COVER_LETTER"
+    ]
+  }
+}
+
+tests {
+  test("is linked to version 2", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.status).to.equal("PUBLISHED");
+    expect(res.body.data.profile.version).to.equal(2);
+    expect(res.body.data.isOutdated).to.equal(false);
+  });
+}

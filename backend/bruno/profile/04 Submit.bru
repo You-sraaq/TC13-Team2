@@ -1,0 +1,21 @@
+meta {
+  name: Submit
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/profile/submit
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+tests {
+  test("is submitted", function () {
+    expect(res.status).to.equal(200);
+  });
+}
