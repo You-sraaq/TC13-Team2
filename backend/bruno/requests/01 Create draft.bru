@@ -36,6 +36,6 @@ tests {
     expect(res.status).to.equal(201);
     expect(res.body.data.status).to.equal("DRAFT");
     const fields = res.body.data.missingFields.map((m) => m.field);
-    expect(fields).to.have.members(["missions", "positions", "minExperienceYears", "desiredStartDate", "skills"]);
+    expect(fields).to.have.members(["missions", "locations", "minExperienceYears", "desiredStartDate", "skills"]);
   });
 }

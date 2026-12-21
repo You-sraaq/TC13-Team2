@@ -3,7 +3,7 @@ const isPast = (date) => date.toISOString().slice(0, 10) < new Date().toISOStrin
 const rules = [
   ['justification', (r) => !r.justification, 'Expliquez pourquoi ce recrutement est nécessaire.'],
   ['missions', (r) => r.missions.length === 0, 'Indiquez au moins une mission.'],
-  ['positions', (r) => r.positions === null, 'Indiquez le nombre de postes.'],
+  ['locations', (r) => r.locations.length === 0, 'Indiquez au moins une ville et son nombre de postes.'],
   [
     'minExperienceYears',
     (r) => r.minExperienceYears === null,

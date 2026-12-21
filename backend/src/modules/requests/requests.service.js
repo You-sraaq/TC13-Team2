@@ -9,6 +9,7 @@ const DRH_DECISIONS = ['APPROVED', 'RETURNED', 'REFUSED'];
 
 const include = {
   manager: { select: { id: true, firstName: true, lastName: true, department: true } },
+  locations: { select: { id: true, city: true, positions: true }, orderBy: { city: 'asc' } },
   skills: { select: { id: true, name: true, level: true }, orderBy: [{ level: 'asc' }, { name: 'asc' }] },
 };
 
@@ -28,6 +29,7 @@ function visibleTo(user) {
 
 const present = ({ managerId, ...request }) => ({
   ...request,
+  positions: request.locations.reduce((total, location) => total + location.positions, 0),
   desiredStartDate: request.desiredStartDate?.toISOString().slice(0, 10) ?? null,
 });
 
@@ -100,10 +102,10 @@ export async function getRequestHistory(user, id) {
   return getHistory(ENTITY, id);
 }
 
-export function createRequest(user, { skills = [], ...data }) {
+export function createRequest(user, { locations = [], skills = [], ...data }) {
   return prisma.$transaction(async (tx) => {
     const request = await tx.recruitmentRequest.create({
-      data: { ...data, managerId: user.id, skills: { create: skills } },
+      data: { ...data, managerId: user.id, locations: { create: locations }, skills: { create: skills } },
       include,
     });
     await recordAudit(tx, {
@@ -117,9 +119,15 @@ export function createRequest(user, { skills = [], ...data }) {
   });
 }
 
-export function updateRequest(user, id, { skills, ...data }) {
+export function updateRequest(user, id, { locations, skills, ...data }) {
   return prisma.$transaction(async (tx) => {
     await updateIfStatus(tx, user, id, EDITABLE, data);
+    if (locations) {
+      await tx.requestLocation.deleteMany({ where: { requestId: id } });
+      await tx.requestLocation.createMany({
+        data: locations.map((location) => ({ ...location, requestId: id })),
+      });
+    }
     if (skills) {
       await tx.requestSkill.deleteMany({ where: { requestId: id } });
       await tx.requestSkill.createMany({ data: skills.map((skill) => ({ ...skill, requestId: id })) });

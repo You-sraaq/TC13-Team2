@@ -60,14 +60,15 @@ Password: the value of `SEED_PASSWORD`.
   "title": "Chargé de clientèle",
   "justification": "Deux nouveaux contrats dans l'Ouest",
   "missions": ["Suivre le portefeuille clients"],
-  "positions": 3,
+  "locations": [{ "city": "Oran", "positions": 2 }, { "city": "Tlemcen", "positions": 1 }],
   "minExperienceYears": 1,
   "desiredStartDate": "2027-04-01",
   "skills": [{ "name": "Français", "level": "ESSENTIAL" }, { "name": "CRM", "level": "TRAINABLE" }]
 }
 ```
 
-- Only `title` is needed to save a draft. `missions` and `skills` are replaced as a whole when sent.
+- Only `title` is needed to save a draft. `missions`, `locations` and `skills` are replaced as a whole when sent.
+- `positions` in responses is the total over all locations. It is calculated, so it cannot be sent.
 - `missingFields` (`[{ field, message }]`) lists what still blocks submission. Submitting too early answers 422 `INCOMPLETE_REQUEST` with the same list in `details`.
 - `RETURNED` can be corrected and resubmitted; `REFUSED` is final. `lastDecision` gives the reason.
 - A request you may not see answers 404. An action that does not fit the status answers 409 `INVALID_STATUS`.

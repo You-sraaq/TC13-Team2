@@ -49,23 +49,33 @@ enum SkillLevel {
 // Descriptive fields are nullable because a draft may be incomplete.
 // Submission enforces completeness, see requests.completeness.js.
 model RecruitmentRequest {
-  id                 String         @id @default(uuid()) @db.Uuid
+  id                 String            @id @default(uuid()) @db.Uuid
   title              String
   justification      String?
   missions           String[]
-  positions          Int?
   minExperienceYears Int?
-  desiredStartDate   DateTime?      @db.Date
-  status             RequestStatus  @default(DRAFT)
-  managerId          String         @db.Uuid
-  manager            User           @relation(fields: [managerId], references: [id], onDelete: Restrict)
+  desiredStartDate   DateTime?         @db.Date
+  status             RequestStatus     @default(DRAFT)
+  managerId          String            @db.Uuid
+  manager            User              @relation(fields: [managerId], references: [id], onDelete: Restrict)
+  locations          RequestLocation[]
   skills             RequestSkill[]
   submittedAt        DateTime?
-  createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
 
   @@index([managerId, status])
   @@index([status])
+}
+
+model RequestLocation {
+  id        String             @id @default(uuid()) @db.Uuid
+  requestId String             @db.Uuid
+  request   RecruitmentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  city      String
+  positions Int
+
+  @@unique([requestId, city])
 }
 
 model RequestSkill {
