@@ -1,0 +1,54 @@
+meta {
+  name: Complete draft
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/requests/{{requestId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+body:json {
+  {
+    "missions": [
+      "Suivre le portefeuille clients",
+      "Négocier les contrats"
+    ],
+    "positions": 3,
+    "minExperienceYears": 3,
+    "desiredStartDate": "{{startDate}}",
+    "skills": [
+      {
+        "name": "Français",
+        "level": "ESSENTIAL"
+      },
+      {
+        "name": "Anglais",
+        "level": "ESSENTIAL"
+      },
+      {
+        "name": "CRM",
+        "level": "TRAINABLE"
+      }
+    ]
+  }
+}
+
+script:pre-request {
+  const start = new Date(Date.now() + 90 * 24 * 3600 * 1000);
+  bru.setVar("startDate", start.toISOString().slice(0, 10));
+}
+
+tests {
+  test("nothing is missing any more", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.missingFields).to.eql([]);
+    expect(res.body.data.skills.length).to.equal(3);
+  });
+}

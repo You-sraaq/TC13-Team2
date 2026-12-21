@@ -1,0 +1,31 @@
+meta {
+  name: Create draft to delete
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/requests
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+body:json {
+  {
+    "title": "Brouillon à supprimer"
+  }
+}
+
+script:post-response {
+  if (res.status === 201) bru.setVar("draftId", res.body.data.id);
+}
+
+tests {
+  test("creates a draft with only a title", function () {
+    expect(res.status).to.equal(201);
+  });
+}

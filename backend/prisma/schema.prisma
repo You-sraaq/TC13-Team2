@@ -1,0 +1,109 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Candidates are records, not accounts: they never log in.
+enum Role {
+  MANAGER
+  DRH
+  RECRUITER
+  EVALUATION_COORDINATOR
+  EVALUATOR
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         Role
+  department   String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  requests     RecruitmentRequest[]
+  auditEntries AuditLog[]
+
+  @@index([role])
+}
+
+enum RequestStatus {
+  DRAFT
+  SUBMITTED
+  RETURNED // sent back for completion: the manager can edit and resubmit
+  APPROVED
+  REFUSED // final
+}
+
+enum SkillLevel {
+  ESSENTIAL // must be mastered on arrival
+  TRAINABLE // can be learned after hiring
+}
+
+// Descriptive fields are nullable because a draft may be incomplete.
+// Submission enforces completeness, see requests.completeness.js.
+model RecruitmentRequest {
+  id                 String         @id @default(uuid()) @db.Uuid
+  title              String
+  justification      String?
+  missions           String[]
+  positions          Int?
+  minExperienceYears Int?
+  desiredStartDate   DateTime?      @db.Date
+  status             RequestStatus  @default(DRAFT)
+  managerId          String         @db.Uuid
+  manager            User           @relation(fields: [managerId], references: [id], onDelete: Restrict)
+  skills             RequestSkill[]
+  submittedAt        DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@index([managerId, status])
+  @@index([status])
+}
+
+model RequestSkill {
+  id        String             @id @default(uuid()) @db.Uuid
+  requestId String             @db.Uuid
+  request   RecruitmentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  name      String
+  level     SkillLevel
+
+  @@unique([requestId, name])
+}
+
+enum AuditEntity {
+  RECRUITMENT_REQUEST
+}
+
+enum AuditAction {
+  CREATED
+  UPDATED
+  DELETED
+  SUBMITTED
+  APPROVED
+  RETURNED
+  REFUSED
+}
+
+// Append-only. entityId has no foreign key so the trace outlives the record.
+model AuditLog {
+  id         String      @id @default(uuid()) @db.Uuid
+  entityType AuditEntity
+  entityId   String      @db.Uuid
+  action     AuditAction
+  status     String // status of the entity once the action is done
+  reason     String?
+  actorId    String      @db.Uuid
+  actor      User        @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  createdAt  DateTime    @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId])
+}

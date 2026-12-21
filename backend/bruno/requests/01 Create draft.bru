@@ -1,0 +1,41 @@
+meta {
+  name: Create draft
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/requests
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+body:json {
+  {
+    "title": "Chargé de clientèle",
+    "justification": "Deux nouveaux contrats dans l'Ouest du pays.",
+    "skills": [
+      {
+        "name": "CRM",
+        "level": "TRAINABLE"
+      }
+    ]
+  }
+}
+
+script:post-response {
+  if (res.status === 201) bru.setVar("requestId", res.body.data.id);
+}
+
+tests {
+  test("creates a draft and lists what is missing", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.status).to.equal("DRAFT");
+    const fields = res.body.data.missingFields.map((m) => m.field);
+    expect(fields).to.have.members(["missions", "positions", "minExperienceYears", "desiredStartDate", "skills"]);
+  });
+}

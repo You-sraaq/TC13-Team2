@@ -1,0 +1,37 @@
+meta {
+  name: Create user
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/users
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "email": "{{newEmail}}",
+    "password": "Password123",
+    "firstName": "Yacine",
+    "lastName": "Test",
+    "role": "EVALUATOR",
+    "department": "Informatique"
+  }
+}
+
+script:pre-request {
+  bru.setVar("newEmail", "yacine." + Date.now() + "@doxa.test");
+}
+
+script:post-response {
+  if (res.status === 201) bru.setVar("userId", res.body.data.id);
+}
+
+tests {
+  test("creates the account without exposing the hash", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data).to.not.have.property("passwordHash");
+  });
+}

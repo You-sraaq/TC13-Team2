@@ -1,0 +1,21 @@
+meta {
+  name: Manager cannot approve
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/approve
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+tests {
+  test("only the DRH decides", function () {
+    expect(res.status).to.equal(403);
+  });
+}

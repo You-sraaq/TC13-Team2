@@ -1,0 +1,25 @@
+meta {
+  name: List evaluators
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/users?role=EVALUATOR&page=1&limit=20
+  body: none
+  auth: inherit
+}
+
+params:query {
+  role: EVALUATOR
+  page: 1
+  limit: 20
+}
+
+tests {
+  test("returns only evaluators, paginated", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.every((u) => u.role === "EVALUATOR")).to.equal(true);
+    expect(res.body.pagination.total).to.be.at.least(2);
+  });
+}

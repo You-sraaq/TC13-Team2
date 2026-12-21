@@ -1,0 +1,21 @@
+meta {
+  name: Delete draft
+  type: http
+  seq: 18
+}
+
+delete {
+  url: {{baseUrl}}/requests/{{draftId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+tests {
+  test("deletes the draft", function () {
+    expect(res.status).to.equal(204);
+  });
+}

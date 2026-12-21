@@ -1,0 +1,25 @@
+meta {
+  name: Return without reason
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/return
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("a reason is required", function () {
+    expect(res.status).to.equal(400);
+  });
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Evaluator has no access
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/requests
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATOR}}
+}
+
+tests {
+  test("is forbidden", function () {
+    expect(res.status).to.equal(403);
+  });
+}

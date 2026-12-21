@@ -1,0 +1,21 @@
+meta {
+  name: Approve twice
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/requests/{{requestId}}/approve
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+tests {
+  test("cannot be decided twice", function () {
+    expect(res.status).to.equal(409);
+  });
+}
