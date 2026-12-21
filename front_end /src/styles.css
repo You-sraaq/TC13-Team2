@@ -226,6 +226,90 @@ body {
   font-size: 14px;
 }
 
+/* Forgotten password (OTP) view */
+.otp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.otp-inputs {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px;
+}
+
+.otp-box {
+  width: 100%;
+  height: 44px;
+  border: 1px solid #9ca3af;
+  border-radius: 6px;
+  text-align: center;
+  font: 500 18px/1 "Inter", system-ui, sans-serif;
+  color: #111827;
+  background-color: #ffffff;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.otp-box::placeholder {
+  color: #9ca3af;
+}
+
+.otp-box:focus {
+  border: 1.5px solid #1a6dff;
+}
+
+.otp-box[aria-invalid="true"] {
+  border-color: #dc2626;
+}
+
+.otp-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.btn-confirm,
+.btn-back {
+  width: 260px;
+  max-width: 100%;
+  height: 36px;
+  border-radius: 6px;
+  font: 600 13px/1 "Inter", system-ui, sans-serif;
+  cursor: pointer;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-confirm {
+  border: 0;
+  background: #1a6dff;
+  color: #ffffff;
+}
+
+.btn-confirm:hover {
+  background: #0052e0;
+}
+
+.btn-back {
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #1a6dff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.btn-back:hover {
+  background: #f9fafb;
+}
+
+.otp-footer {
+  margin: 120px 0 0;
+  text-align: center;
+  font-size: 16px;
+  color: #4b5563;
+}
+
 /* Responsive card padding for small screens */
 @media (max-width: 560px) {
   .auth-card {
