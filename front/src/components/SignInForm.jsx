@@ -23,7 +23,6 @@ export function SignInForm({
   error,
   onChange,
   onSubmit,
-  onForgotPassword,
 }) {
   // Derive field attributes from the current step.
   const fieldId = isPasswordStep ? "password" : "identifier";
@@ -52,13 +51,6 @@ export function SignInForm({
         />
 
         {/* Conditional rendering with explicit ternary (`rendering-conditional-render`). */}
-        {isPasswordStep ? (
-          <div className="auth-forgot">
-            <ActionLink href="#forgot-password" onTrigger={onForgotPassword}>
-              Forgotten password
-            </ActionLink>
-          </div>
-        ) : null}
 
         {error ? (
           <p id={errorId} className="auth-error" role="alert">

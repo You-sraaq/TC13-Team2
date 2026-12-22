@@ -1,6 +1,5 @@
 import { ActionLink } from "./ActionLink.jsx";
 import { SignInForm } from "./SignInForm.jsx";
-import { OAuthProviders } from "./OAuthProviders.jsx";
 
 export function SignInView({
   isPasswordStep,
@@ -8,9 +7,6 @@ export function SignInView({
   error,
   onChange,
   onSubmit,
-  onForgotPassword,
-  onCreateAccount,
-  onSelectProvider,
   onAction,
 }) {
   return (
@@ -22,14 +18,8 @@ export function SignInView({
         Sign in
       </h1>
 
-      {!isPasswordStep ? (
-        <p className="auth-subtitle">
-          New user?{" "}
-          <ActionLink href="/create-account" onTrigger={onCreateAccount}>
-            Create an account
-          </ActionLink>
-        </p>
-      ) : null}
+      {/* Accounts are created by HR with a role: there is no self sign-up, social sign-in or password reset. */}
+      {!isPasswordStep ? <p className="auth-subtitle">No account? HR creates it for you.</p> : null}
 
       <SignInForm
         isPasswordStep={isPasswordStep}
@@ -37,27 +27,13 @@ export function SignInView({
         error={error}
         onChange={onChange}
         onSubmit={onSubmit}
-        onForgotPassword={onForgotPassword}
       />
-
-      <OAuthProviders onSelectProvider={onSelectProvider} />
-
-      <div className="auth-more">
-        <ActionLink
-          href="#more-options"
-          onTrigger={() =>
-            onAction("Use your email, phone number, or a linked social provider above to sign in.")
-          }
-        >
-          More sign-in options
-        </ActionLink>
-      </div>
 
       <div className="auth-help">
         <ActionLink
           href="#help"
           onTrigger={() =>
-            onAction("Need help? Enter your registered email or phone number, or create a new account.")
+            onAction("Need help? Sign in with your work email. If you have no account or forgot your password, contact HR.")
           }
         >
           Get help signing in

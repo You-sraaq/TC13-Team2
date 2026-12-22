@@ -5,7 +5,6 @@ import { InternalEvaluatorPage } from "./components/InternalEvaluatorPage.jsx";
 import { ManagerPage } from "./components/ManagerPage.jsx";
 import { RecruiterPage } from "./components/RecruiterPage.jsx";
 import { TRANSLATIONS } from "./i18n/translations.js";
-import CreateAccountFlow from "./pages/CreateAccountFlow.jsx";
 import EvaluatorDashboard from "./pages/EvaluatorDashboard.jsx";
 import HRDashboard from "./pages/HRDashboard.jsx";
 import SignIn from "./pages/SignIn.jsx";
@@ -142,17 +141,11 @@ export default function App() {
     );
   }
 
-  if (
-    route === "create-account-step-1" ||
-    route === "create-account-step-2"
-  ) {
-    return (
-      <CreateAccountFlow
-        step={route === "create-account-step-2" ? 2 : 1}
-        onNavigateStep2={() => navigate("/create-account/step-2")}
-        onNavigateSignIn={() => navigate("/sign-in")}
-      />
-    );
+  // Self sign-up is hidden: accounts are created by HR. The pages stay for later.
+  if (route === "create-account-step-1" || route === "create-account-step-2") {
+    window.history.replaceState({}, "", "/sign-in");
+    queueMicrotask(() => setRoute(getRoute()));
+    return null;
   }
 
   return (

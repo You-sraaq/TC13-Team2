@@ -1,6 +1,6 @@
 # Doxa Frontend
 
-React + Vite frontend for Doxa. It includes the landing page, authentication flows (sign-in, OAuth, forgotten password, create account), and the manager, recruiter, internal evaluator, HR, and evaluator dashboards.
+React + Vite frontend for Doxa. It includes the landing page, sign-in, and the manager, recruiter, internal evaluator, HR, and evaluator dashboards.
 
 ## Run the project
 
@@ -41,7 +41,9 @@ After sign-in each role opens its own page; opening another role's page sends yo
 | Recruiter | Job profile and search channels sent to HR, then the offer published; applications kept (Yes) or refused (NO) with a reason, documents, the agent's suggestions |
 | Evaluator | Own interviews; report with the criteria given by the coordinator, scored 1 to 5 with a comment, saved as a draft or submitted; submitted reports |
 
-Still local mock-ups, until the AI services are merged: the chatbots, the coordinator's scheduling assistant (`/internal-evaluator`), and the create-account, OAuth and forgotten-password screens.
+Still local mock-ups, until the AI services are merged: the chatbots and the coordinator's scheduling assistant (`/internal-evaluator`).
+
+Hidden: accounts are created by HR with a role, so the sign-in page has no create-account link, social sign-in (Google, Facebook, Apple) or forgotten-password link, and `/create-account` sends back to `/sign-in`. Their files (`CreateAccountFlow.jsx`, `OAuthProviders.jsx`, `ForgotPasswordView.jsx`, `utils/authProviders.js`) are kept for later.
 
 ## Routes
 
@@ -49,8 +51,7 @@ Still local mock-ups, until the AI services are merged: the chatbots, the coordi
 | --- | --- |
 | `/` | Landing page |
 | `/sign-in` | Unified sign-in flow |
-| `/create-account` | Create account — step 1 |
-| `/create-account/step-2` | Create account — step 2 |
+| `/create-account` | Hidden: sends back to `/sign-in` |
 | `/auth/callback/:provider` | OAuth callback handler |
 | `/manager` | Manager dashboard |
 | `/recruiter` | Recruiter dashboard |
@@ -94,4 +95,3 @@ OAuth callbacks are handled at `/auth/callback/:provider`. Unconfigured provider
 - Internal evaluators can use the scheduling assistant with manual or automatic scheduling.
 - HR users can review requests, approve/deny them, ask for details, and view candidates.
 - Evaluators can write and review interview reports.
-- Create-account flow supports two steps with validation and local profile storage.
