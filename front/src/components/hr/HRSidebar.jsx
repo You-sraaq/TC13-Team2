@@ -1,4 +1,4 @@
-export function HRSidebar({ activeTab, onSelectTab, onLogout }) {
+export function HRSidebar({ user, activeTab, onSelectTab, onLogout }) {
   return (
     <aside className="hr-sidebar" aria-label="HR navigation">
       <div className="hr-profile">
@@ -11,8 +11,8 @@ export function HRSidebar({ activeTab, onSelectTab, onLogout }) {
             />
           </svg>
         </div>
-        <p className="hr-profile-name">Nassim B.</p>
-        <p className="hr-profile-dept">Department Hr</p>
+        <p className="hr-profile-name">{user?.name}</p>
+        <p className="hr-profile-dept">{user?.roleLabel}</p>
       </div>
 
       <nav className="hr-nav">

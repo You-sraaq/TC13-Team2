@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { api, errorText, formatDate, fullName, get, useApi } from "../api.js";
+import { DecisionDialog, ReportDialog } from "./DecisionDialog.jsx";
+import { STATUS_TEXT, loadFinalists, scoreText } from "./finalists.js";
 import { NewRequestForm } from "./NewRequestForm.jsx";
 import managerBackground from "../assets/requests-background.svg";
 import badgeIcon from "../assets/badge-icon.svg";
@@ -14,8 +17,18 @@ import homeIcon from "../assets/u_home-alt.svg";
 /**
  * Manager dashboard. Local state controls the selected sidebar page, request
  * filters and pages, request/evaluation dialogs, and the chatbot overlay.
- * The request and criterion arrays are demo data held in memory for this UI.
+ * Requests, grids and candidates come from the API.
  */
+
+// How each API status is shown, and which filter it belongs to.
+const REQUEST_STATUS = {
+  DRAFT: { label: "Draft", group: "Pending" },
+  SUBMITTED: { label: "Pending", group: "Pending" },
+  RETURNED: { label: "Pending details", group: "Pending" },
+  APPROVED: { label: "Approved", group: "Approved" },
+  REFUSED: { label: "Refused", group: "Refused" },
+};
+const LEVEL_TEXT = { ESSENTIAL: "Essential", TRAINABLE: "Trainable" };
 // Static SVG icons hoisted outside the component (`rendering-hoist-jsx`).
 const avatarIcon = (
   <svg width="46" height="46" viewBox="0 0 46 46" fill="none" aria-hidden="true">
@@ -53,72 +66,139 @@ export function ManagerPage({ user, onSignOut }) {
   // Dashboard state: request rows are session-only and disappear on refresh.
   const [activeTab, setActiveTab] = useState("requests");
   const [search, setSearch] = useState("");
-  const [requests, setRequests] = useState([]);
+  const requestList = useApi(() => get("/requests?limit=100"));
+  const requests = requestList.data ?? [];
+  const reloadRequests = requestList.reload;
+  // Loaded each time the Candidate tab opens.
+  const finalistList = useApi(() => (activeTab === "candidates" ? loadFinalists() : Promise.resolve([])), [activeTab]);
+  const finalists = finalistList.data ?? [];
+  const reloadFinalists = finalistList.reload;
+  const pageError = requestList.error || finalistList.error;
+  const [editedRequest, setEditedRequest] = useState(null);
   const [requestPage, setRequestPage] = useState(0);
   const [showNewRequest, setShowNewRequest] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatExpanded, setChatExpanded] = useState(false);
   const [chatSidebarOpen, setChatSidebarOpen] = useState(false);
   const [chatQuestion, setChatQuestion] = useState("");
-  const [candidateAction, setCandidateAction] = useState(null);
+  const [decisionFor, setDecisionFor] = useState(null);
+  const [reportFor, setReportFor] = useState(null);
   const [statusFilter, setStatusFilter] = useState("All");
   const [evaluationRequest, setEvaluationRequest] = useState(null);
   const [showCriterionForm, setShowCriterionForm] = useState(false);
   const [criterionName, setCriterionName] = useState("");
-  const [criterionPoints, setCriterionPoints] = useState("1");
+  const [criterionPoints, setCriterionPoints] = useState("3");
+  const [criterionLevel, setCriterionLevel] = useState("ESSENTIAL");
   const [criterionError, setCriterionError] = useState("");
-  const [gridCriteria, setGridCriteria] = useState([
-    { title: "Experience in customer relations", detail: "At least three years", score: 1 },
-    { title: "French and english", detail: "Profesional speaking and writing", score: 1 },
-    { title: "CMR tools", detail: "", score: 1 },
-    { title: "Sens of negotiation", detail: "Assessed through practical scenarios", score: 1 },
-    { title: "Geographic availability", detail: "1 job in oran another in tlemen", score: 1 },
-  ]);
+  // Criteria of the open grid: { name, level, weight 1 to 5 }. Locked once interviews are planned.
+  const [gridCriteria, setGridCriteria] = useState([]);
+  const [gridLocked, setGridLocked] = useState(false);
+  const [gridMessage, setGridMessage] = useState("");
+  const [gridSaving, setGridSaving] = useState(false);
+
+  async function openGrid(request) {
+    setEvaluationRequest(request);
+    setGridCriteria([]);
+    setGridLocked(false);
+    setGridMessage("Loading…");
+    setShowCriterionForm(false);
+    try {
+      const { grid, proposedCriteria } = await get(`/requests/${request.id}/grid`);
+      const criteria = grid ? grid.criteria : proposedCriteria;
+      setGridCriteria(criteria.map(({ name, level, weight }) => ({ name, level, weight })));
+      setGridLocked(Boolean(grid?.lockedAt));
+      setGridMessage(
+        grid?.lockedAt
+          ? "Interviews are planned: the grid can no longer change."
+          : grid
+            ? ""
+            : "Proposed from the approved profile. Adjust it, then save."
+      );
+    } catch (err) {
+      setGridMessage(errorText(err));
+    }
+  }
+
+  async function saveGrid() {
+    setGridSaving(true);
+    try {
+      await api(`/requests/${evaluationRequest.id}/grid`, { method: "PUT", body: { criteria: gridCriteria } });
+      setGridMessage("Grid saved.");
+    } catch (err) {
+      setGridMessage(errorText(err));
+    } finally {
+      setGridSaving(false);
+    }
+  }
 
   function addGridCriterion() {
-    // Read the add-criterion form while enforcing the evaluation grid's 5-point cap.
-    const points = Number(criterionPoints);
-    if (!criterionName.trim() || !Number.isInteger(points) || points < 1) {
-      setCriterionError("Enter a criterion name and a positive whole number of points.");
+    const weight = Number(criterionPoints);
+    const name = criterionName.trim();
+    if (!name || !Number.isInteger(weight) || weight < 1 || weight > 5) {
+      setCriterionError("Enter a criterion name and a weight from 1 to 5.");
       return;
     }
-    const total = gridCriteria.reduce((sum, criterion) => sum + criterion.score, 0);
-    if (total + points > 5) {
-      setCriterionError(`The grid can total 5 points. Only ${5 - total} point(s) remain.`);
+    if (gridCriteria.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+      setCriterionError("This criterion is already in the grid.");
       return;
     }
-    setGridCriteria((rows) => [...rows, { title: criterionName.trim(), detail: `${points} point${points === 1 ? "" : "s"}`, score: points }]);
+    setGridCriteria((rows) => [...rows, { name, level: criterionLevel, weight }]);
     setCriterionName("");
-    setCriterionPoints("1");
+    setCriterionPoints("3");
     setCriterionError("");
     setShowCriterionForm(false);
   }
 
+  async function editRequest(request) {
+    let returnReason = "";
+    if (request.status === "RETURNED") {
+      try {
+        const history = await get(`/requests/${request.id}/history`);
+        returnReason = history.filter((e) => e.status === "RETURNED" && e.reason).at(-1)?.reason ?? "";
+      } catch {
+        // The form still opens without the DRH's question.
+      }
+    }
+    setEditedRequest({ request, returnReason });
+    setShowNewRequest(true);
+  }
+
   const currentTab = NAV_TABS.find((tab) => tab.id === activeTab) ?? NAV_TABS[0];
   const query = search.trim().toLowerCase();
-  const sampleRequests = [
-        { id: "sample-1", jobTitle: "Account Manager", posts: 3, date: "12/2/2026", status: "Approved", evaluation: "Add grid" },
-        { id: "sample-2", jobTitle: "Customer Support Agent", posts: 2, date: "3/4/2026", status: "Approved", evaluation: "Add grid" },
-        { id: "sample-3", jobTitle: "Data Analyst", posts: 1, date: "3/1/2026", status: "Pending", evaluation: "Not approved yet" },
-        { id: "sample-4", jobTitle: "Digital Marketing Specialist", posts: 2, date: "7/6/2026", status: "Refused", evaluation: "No evaluation" },
-        { id: "sample-5", jobTitle: "Sales Representative", posts: 1, date: "3/5/2026", status: "Refused", evaluation: "No evaluation" },
-      ];
-  const sourceRequests = [...requests, ...sampleRequests];
-  const displayedRequests = sourceRequests.filter((item) =>
-    (!query || `${item.jobTitle} ${item.department || ""}`.toLowerCase().includes(query)) &&
-    (statusFilter === "All" || item.status?.toLowerCase().startsWith(statusFilter.toLowerCase()))
+  const groupOf = (item) => REQUEST_STATUS[item.status]?.group ?? "Pending";
+  const displayedRequests = requests.filter(
+    (item) => (!query || item.title.toLowerCase().includes(query)) && (statusFilter === "All" || groupOf(item) === statusFilter)
   );
   const statusCounts = ["All", "Approved", "Pending", "Refused"].map((status) => ({
     status,
-    count: status === "All" ? sourceRequests.length : sourceRequests.filter((item) => item.status?.toLowerCase().startsWith(status.toLowerCase())).length,
+    count: status === "All" ? requests.length : requests.filter((item) => groupOf(item) === status).length,
   }));
   const pageCount = Math.max(1, Math.ceil(displayedRequests.length / 5));
   const visibleRequests = displayedRequests.slice(requestPage * 5, requestPage * 5 + 5);
-  const totalGridPoints = gridCriteria.reduce((sum, criterion) => sum + criterion.score, 0);
 
-  function handleAddRequest(newRequest) {
-    // Put new requests ahead of the retained sample rows and stamp submission date.
-    setRequests((prev) => [{ ...newRequest, createdAt: Date.now() }, ...prev]);
+  function closeRequestForm() {
+    setShowNewRequest(false);
+    setEditedRequest(null);
+    reloadRequests();
+  }
+
+  function evaluationCell(item) {
+    if (item.status === "APPROVED") {
+      if (item.closedAt) return "Closed";
+      return (
+        <button type="button" className="manager-request-grid-button" onClick={() => openGrid(item)}>
+          Grid
+        </button>
+      );
+    }
+    if (item.status === "DRAFT" || item.status === "RETURNED") {
+      return (
+        <button type="button" className="manager-request-grid-button" onClick={() => editRequest(item)}>
+          Edit and send
+        </button>
+      );
+    }
+    return item.status === "SUBMITTED" ? "Not approved yet" : "No evaluation";
   }
 
   return (
@@ -127,8 +207,8 @@ export function ManagerPage({ user, onSignOut }) {
       <aside className="manager-sidebar" aria-label="Manager navigation">
         <div className="manager-profile">
           <div className="manager-avatar">{avatarIcon}</div>
-          <p className="manager-name">{user?.name || "Nassim B."}</p>
-          <p className="manager-role">{user?.role || "Department Manager"}</p>
+          <p className="manager-name">{user?.name}</p>
+          <p className="manager-role">{user?.roleLabel}</p>
         </div>
 
         <nav className="manager-nav">
@@ -171,30 +251,30 @@ export function ManagerPage({ user, onSignOut }) {
           </button>
         </header>
 
+        {pageError ? <p className="dx-banner" role="alert">{pageError}</p> : null}
         <section
           className={activeTab === "candidates" ? "manager-card manager-card--candidates" : "manager-card"}
           aria-label={currentTab.heading}
         >
           {activeTab === "candidates" ? (
             <div className="candidate-list" aria-label="Candidates">
-              {[
-                { name: "Boulkaboul ines", score: "4.5/5" },
-                { name: "Benhemiche Zakaria", score: "5/5" },
-                { name: "Amara khaled walid", score: "4/5" },
-                { name: "Dechicha Abdelahh", score: "4.5/5" },
-                { name: "Dechicha Abdelahh", score: "5/5" },
-              ].map((candidate, index) => (
-                <article className="candidate-list-row" key={`${candidate.name}-${index}`}>
+              {!finalists.length ? <p className="dx-info">No candidate results yet.</p> : null}
+              {finalists.map((finalist, index) => (
+                <article className="candidate-list-row" key={finalist.applicationId}>
                   <div className="candidate-list-name">
                     {index === 0 ? <span className="candidate-list-label">Name</span> : null}
-                    <strong>{candidate.name}</strong>
+                    <strong>{fullName(finalist.candidate)}</strong>
+                    <small className="dx-muted">
+                      {finalist.request.title} · {STATUS_TEXT[finalist.status]}
+                      {finalist.hiredLocation ? ` (${finalist.hiredLocation.city})` : ""}
+                    </small>
                   </div>
                   <div className="candidate-list-evaluation">
                     <span className="candidate-list-label">Assessor Evaluation</span>
-                    <strong>{candidate.score}</strong>
+                    <strong>{scoreText(finalist.average)}</strong>
                   </div>
-                  <button type="button" className="candidate-list-action" onClick={() => setCandidateAction({ ...candidate, type: "Note" })}>Note</button>
-                  <button type="button" className="candidate-list-action candidate-list-action--report" onClick={() => setCandidateAction({ ...candidate, type: "Report", reportScores: ["Experience in customer relations", "French and english", "CMR tools", "Sens of negotiation", "Geographic availability"].map((label) => [label, Math.floor(Math.random() * 11) / 2]) })}>Report</button>
+                  <button type="button" className="candidate-list-action" onClick={() => setDecisionFor(finalist)}>Opinion</button>
+                  <button type="button" className="candidate-list-action candidate-list-action--report" onClick={() => setReportFor(finalist)}>Report</button>
                 </article>
               ))}
             </div>
@@ -214,7 +294,7 @@ export function ManagerPage({ user, onSignOut }) {
                     <button key={status} type="button" className={statusFilter === status ? "manager-request-filter manager-request-filter--active" : "manager-request-filter"} onClick={() => { setStatusFilter(status); setRequestPage(0); }}>{status}<b>{count}</b></button>
                   ))}
                 </div>
-                <button type="button" className="manager-add-request" onClick={() => setShowNewRequest(true)}>Add new request</button>
+                <button type="button" className="manager-add-request" onClick={() => { setEditedRequest(null); setShowNewRequest(true); }}>Add new request</button>
               </div>
 
               {activeTab === "requests" ? (
@@ -222,9 +302,9 @@ export function ManagerPage({ user, onSignOut }) {
                   <div className="manager-request-row manager-request-row--head"><span>Position</span><span>Seats</span><span>Date</span><span>Status</span><span>Evaluation grid</span></div>
                   {visibleRequests.map((item) => (
                     <div key={item.id} className="manager-request-row">
-                      <strong>{item.jobTitle}</strong><span>{item.posts}</span><span>{item.date || (item.createdAt ? new Date(item.createdAt).toLocaleDateString() : "—")}</span>
-                      <span><i className={`manager-request-status manager-request-status--${(item.status || "pending").toLowerCase().split(" ")[0]}`}>{item.status}</i></span>
-                      <span className="manager-request-evaluation">{item.evaluation === "Add grid" ? <button type="button" className="manager-request-grid-button" onClick={() => setEvaluationRequest(item)}>Add grid</button> : item.evaluation || (item.status?.startsWith("Pending") ? "Not approved yet" : "No evaluation")}</span>
+                      <strong>{item.title}</strong><span>{item.positions}</span><span>{formatDate(item.submittedAt ?? item.createdAt)}</span>
+                      <span><i className={`manager-request-status manager-request-status--${groupOf(item).toLowerCase()}`}>{REQUEST_STATUS[item.status]?.label ?? item.status}</i></span>
+                      <span className="manager-request-evaluation">{evaluationCell(item)}</span>
                     </div>
                   ))}
                   <div className="manager-request-bottom">
@@ -244,62 +324,55 @@ export function ManagerPage({ user, onSignOut }) {
       {showNewRequest ? (
         <div className="request-form-overlay" role="dialog" aria-modal="true" aria-label="New hiring request">
           <section className="manager-card manager-card--form">
-            <NewRequestForm onSubmitRequest={handleAddRequest} onCancel={() => setShowNewRequest(false)} />
+            <NewRequestForm
+              user={user}
+              request={editedRequest?.request}
+              returnReason={editedRequest?.returnReason}
+              onSubmitRequest={closeRequestForm}
+              onCancel={closeRequestForm}
+            />
           </section>
         </div>
       ) : null}
 
       {/* The selected request is passed to the editable evaluation-grid modal. */}
       {evaluationRequest ? (
-        <div className="evaluation-overlay" role="dialog" aria-modal="true" aria-label={`Evaluation grid for ${evaluationRequest.jobTitle}`}>
+        <div className="evaluation-overlay" role="dialog" aria-modal="true" aria-label={`Evaluation grid for ${evaluationRequest.title}`}>
           <section className="evaluation-modal">
-            <header className="evaluation-header"><h2>Evaluation grid</h2><span>Criterias</span><button type="button" onClick={() => setEvaluationRequest(null)} aria-label="Close evaluation grid">×</button></header>
+            <header className="evaluation-header"><h2>Evaluation grid</h2><span>{evaluationRequest.title}</span><button type="button" onClick={() => setEvaluationRequest(null)} aria-label="Close evaluation grid">×</button></header>
             <div className="evaluation-criteria">
               {gridCriteria.map((criterion, index) => (
-                <div className="evaluation-row" key={criterion.title}>
-                  <div className="evaluation-label"><strong>{criterion.title}</strong>{criterion.detail ? <small>{criterion.detail}</small> : null}</div>
-                  <span className="evaluation-importance">Important</span>
-                  <div className="evaluation-score"><button type="button" aria-label={`Decrease ${criterion.title} score`} onClick={() => setGridCriteria((rows) => rows.map((row, i) => i === index ? { ...row, score: Math.max(0, row.score - 1) } : row))}>−</button><b>{criterion.score}</b><button type="button" aria-label={`Increase ${criterion.title} score`} disabled={totalGridPoints >= 5} onClick={() => setGridCriteria((rows) => rows.map((row, i) => i === index ? { ...row, score: row.score + 1 } : row))}>+</button></div>
-                  <button type="button" className="evaluation-delete" aria-label={`Delete ${criterion.title}`} onClick={() => setGridCriteria((rows) => rows.filter((_, i) => i !== index))}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v6m4-6v6" /></svg></button>
+                <div className="evaluation-row" key={criterion.name}>
+                  <div className="evaluation-label"><strong>{criterion.name}</strong><small>Weight {criterion.weight}/5</small></div>
+                  <button type="button" className="evaluation-importance" disabled={gridLocked} title="Click to switch between essential and trainable" onClick={() => setGridCriteria((rows) => rows.map((row, i) => i === index ? { ...row, level: row.level === "ESSENTIAL" ? "TRAINABLE" : "ESSENTIAL" } : row))}>{LEVEL_TEXT[criterion.level]}</button>
+                  <div className="evaluation-score"><button type="button" aria-label={`Decrease ${criterion.name} weight`} disabled={gridLocked || criterion.weight <= 1} onClick={() => setGridCriteria((rows) => rows.map((row, i) => i === index ? { ...row, weight: row.weight - 1 } : row))}>−</button><b>{criterion.weight}</b><button type="button" aria-label={`Increase ${criterion.name} weight`} disabled={gridLocked || criterion.weight >= 5} onClick={() => setGridCriteria((rows) => rows.map((row, i) => i === index ? { ...row, weight: row.weight + 1 } : row))}>+</button></div>
+                  <button type="button" className="evaluation-delete" disabled={gridLocked} aria-label={`Delete ${criterion.name}`} onClick={() => setGridCriteria((rows) => rows.filter((_, i) => i !== index))}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v6m4-6v6" /></svg></button>
                 </div>
               ))}
             </div>
-            {showCriterionForm ? (
+            {gridMessage ? <p className="dx-info" role="status">{gridMessage}</p> : null}
+            {gridLocked ? null : showCriterionForm ? (
               <form className="evaluation-add-form" onSubmit={(event) => { event.preventDefault(); addGridCriterion(); }}>
-                <p className="evaluation-points-total">Total: {totalGridPoints}/5 points</p>
                 <label>Criteria name<input required value={criterionName} onChange={(event) => setCriterionName(event.target.value)} /></label>
-                <label>Number of points<input required type="number" min="1" step="1" value={criterionPoints} onChange={(event) => setCriterionPoints(event.target.value)} /></label>
+                <label>Weight (1 to 5)<input required type="number" min="1" max="5" step="1" value={criterionPoints} onChange={(event) => setCriterionPoints(event.target.value)} /></label>
+                <label>Level<select className="dx-select" value={criterionLevel} onChange={(event) => setCriterionLevel(event.target.value)}><option value="ESSENTIAL">Essential</option><option value="TRAINABLE">Trainable</option></select></label>
                 <button type="submit" className="evaluation-add-criteria">Add criteria</button>
                 {criterionError ? <p className="evaluation-form-error" role="alert">{criterionError}</p> : null}
               </form>
-            ) : <button type="button" className="evaluation-add-criteria" onClick={() => setShowCriterionForm(true)}>Add a criteria</button>}
+            ) : (
+              <div className="dx-row">
+                <button type="button" className="evaluation-add-criteria" onClick={() => setShowCriterionForm(true)}>Add a criteria</button>
+                <button type="button" className="evaluation-add-criteria" disabled={gridSaving || !gridCriteria.length} onClick={saveGrid}>{gridSaving ? "Saving…" : "Save grid"}</button>
+              </div>
+            )}
           </section>
         </div>
       ) : null}
 
-      {candidateAction ? (
-        <div className="candidate-action-overlay" role="dialog" aria-modal="true" aria-label={`${candidateAction.type} for ${candidateAction.name}`} onClick={() => setCandidateAction(null)}>
-          {candidateAction.type === "Report" ? (
-            <section className="candidate-report-dialog" onClick={(event) => event.stopPropagation()}>
-              <button type="button" aria-label="Close report" onClick={() => setCandidateAction(null)}>×</button>
-              {candidateAction.reportScores.map(([label, score]) => (
-                <div className="candidate-report-row" key={label}>
-                  <strong>{label}</strong>
-                  <div className="candidate-report-meter" role="img" aria-label={`${score} out of 5`}><span style={{ width: `${score / 5 * 100}%` }} /></div>
-                  <b>{score}/5</b>
-                </div>
-              ))}
-            </section>
-          ) : (
-            <section className="candidate-action-dialog" onClick={(event) => event.stopPropagation()}>
-              <button type="button" aria-label="Close" onClick={() => setCandidateAction(null)}>×</button>
-              <h2>Note</h2>
-              <strong>{candidateAction.name}</strong>
-              <textarea aria-label={`Note for ${candidateAction.name}`} placeholder="Write a note about this candidate" />
-            </section>
-          )}
-        </div>
+      {decisionFor ? (
+        <DecisionDialog user={user} finalist={decisionFor} onClose={() => setDecisionFor(null)} onChanged={reloadFinalists} />
       ) : null}
+      {reportFor ? <ReportDialog finalist={reportFor} onClose={() => setReportFor(null)} /> : null}
 
       {/* Floating launcher and its independently toggled chatbot page. */}
       <button type="button" className="manager-chat-fab" aria-label="Open chatbot" onClick={() => setChatOpen(true)}>

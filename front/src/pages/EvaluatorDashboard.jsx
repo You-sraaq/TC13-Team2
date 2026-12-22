@@ -1,54 +1,34 @@
 import { useEffect, useMemo, useState } from "react";
-import { INITIAL_INTERVIEWS } from "../data/evaluatorInterviews.js";
+import { api, errorText, formatDateTime, fullName, get, useApi } from "../api.js";
 import "../styles/hr-dashboard.css";
 import "../styles/hr-candidates.css";
 import "../styles/evaluator.css";
 
-const STORAGE_KEY = "doxa_evaluator_interviews";
+const TYPE_TEXT = { HR: "HR interview", TECHNICAL: "Technical interview", TEST: "Test", MANAGER: "Manager interview" };
 
-const EVAL_FIELDS = [
-  { key: "customerRelations", label: "Experience in customer relations" },
-  { key: "crmTools", label: "CRM tools" },
-  { key: "negotiation", label: "Sens of negotiation" },
-  { key: "geographic", label: "Geographic availability" },
-];
+/** The evaluator's own assignment in an interview. */
+const mineIn = (interview, user) => interview.assignments.find((a) => a.evaluator.id === user.id);
 
-const EMPTY_SCORES = {
-  customerRelations: "",
-  crmTools: "",
-  negotiation: "",
-  geographic: "",
-};
-
-function loadInterviews() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return INITIAL_INTERVIEWS;
+function pillOf(interview, user) {
+  if (mineIn(interview, user)?.isEvaluated) return { text: "Done", tone: "done" };
+  if (interview.status === "CANCELLED") return { text: "Cancelled", tone: "pending" };
+  if (interview.status === "PROPOSED") return { text: "Waiting for candidate", tone: "pending" };
+  if (interview.status === "TO_RESCHEDULE") return { text: "To reschedule", tone: "pending" };
+  return { text: "Pending", tone: "pending" };
 }
 
-export default function EvaluatorDashboard({ onLogout }) {
+export default function EvaluatorDashboard({ user, onLogout }) {
   const [activeTab, setActiveTab] = useState("interviews");
-  const [interviews, setInterviews] = useState(loadInterviews);
+  // Interview being scored: { interview, assignment } with the criteria given to this evaluator.
   const [activeReport, setActiveReport] = useState(null);
   const [viewReport, setViewReport] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [scores, setScores] = useState(EMPTY_SCORES);
+  const [scores, setScores] = useState({});
+  const [overall, setOverall] = useState("");
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(interviews));
-    } catch {
-      // ignore storage errors
-    }
-  }, [interviews]);
+  const [saving, setSaving] = useState(false);
+  const list = useApi(() => get("/interviews?limit=100"));
+  const interviews = useMemo(() => list.data ?? [], [list.data]);
 
   useEffect(() => {
     if (!viewReport) return;
@@ -59,60 +39,85 @@ export default function EvaluatorDashboard({ onLogout }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [viewReport]);
 
-  function openReportModal(item) {
-    setActiveReport(item);
-    setScores(item.scores ? { ...item.scores } : { ...EMPTY_SCORES });
-    setError("");
+  async function loadDetail(item) {
+    const interview = await get(`/interviews/${item.id}`);
+    return { interview, assignment: mineIn(interview, user) };
   }
 
-  function handleScoreChange(key, rawValue) {
-    if (rawValue === "") {
-      setScores((prev) => ({ ...prev, [key]: "" }));
-      if (error) setError("");
-      return;
+  async function openReportModal(item) {
+    setError("");
+    try {
+      const detail = await loadDetail(item);
+      const saved = detail.assignment.evaluation;
+      const initial = {};
+      for (const criterion of detail.assignment.criteria) {
+        const score = saved?.scores.find((s) => s.criterionId === criterion.id);
+        initial[criterion.id] = { value: score ? String(score.value) : "", comment: score?.comment ?? "" };
+      }
+      setScores(initial);
+      setOverall(saved?.comment ?? "");
+      setActiveReport(detail);
+    } catch (err) {
+      setError(errorText(err));
     }
-    if (!/^\d*\.?\d*$/.test(rawValue)) return;
-    const num = Number(rawValue);
-    if (!Number.isNaN(num) && num > 5) return;
-    setScores((prev) => ({ ...prev, [key]: rawValue }));
+  }
+
+  async function openViewReport(item) {
+    try {
+      setViewReport(await loadDetail(item));
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  function handleScoreChange(id, field, value) {
+    setScores((prev) => ({ ...prev, [id]: { ...prev[id], [field]: value } }));
     if (error) setError("");
   }
 
-  function handleSaveReport(e) {
-    e.preventDefault();
-    for (const { key, label } of EVAL_FIELDS) {
-      const raw = String(scores[key] ?? "").trim();
-      const num = Number(raw);
-      if (raw === "" || Number.isNaN(num) || num < 0 || num > 5) {
-        setError(`Please enter a valid evaluation (0–5) for "${label}".`);
-        return;
-      }
+  /** Saves the scores filled so far; with `submit`, every criterion must be scored and the evaluation is sent. */
+  async function saveReport(submit) {
+    const { interview, assignment } = activeReport;
+    const filled = assignment.criteria.filter((c) => scores[c.id].value);
+    if (filled.some((c) => !scores[c.id].comment.trim())) {
+      return setError("Please add a short comment for each score.");
     }
-
-    const today = new Date().toLocaleDateString("en-GB");
-    setInterviews((prev) =>
-      prev.map((item) =>
-        item.id === activeReport.id
-          ? {
-              ...item,
-              status: "Done",
-              date: item.date || today,
-              scores: { ...scores },
-            }
-          : item
-      )
-    );
-    setActiveReport(null);
+    if (submit) {
+      const missing = assignment.criteria.find((c) => !scores[c.id].value);
+      if (missing) return setError(`Please score "${missing.name}".`);
+      if (!overall.trim()) return setError("Please write your overall opinion.");
+    }
+    setSaving(true);
+    try {
+      await api(`/interviews/${interview.id}/evaluation`, {
+        method: "PUT",
+        body: {
+          comment: overall.trim() || null,
+          scores: filled.map((c) => ({
+            criterionId: c.id,
+            value: Number(scores[c.id].value),
+            comment: scores[c.id].comment.trim(),
+          })),
+        },
+      });
+      if (submit) await api(`/interviews/${interview.id}/evaluation/submit`, { method: "POST" });
+      setActiveReport(null);
+      list.reload();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setSaving(false);
+    }
   }
 
   const submittedReports = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return interviews.filter(
       (item) =>
-        item.status === "Done" &&
-        (!q || item.candidateName.toLowerCase().includes(q))
+        mineIn(item, user)?.isEvaluated &&
+        (!q || fullName(item.application.candidate).toLowerCase().includes(q))
     );
-  }, [interviews, searchQuery]);
+  }, [interviews, searchQuery, user]);
 
   return (
     <div className="hr-shell">
@@ -128,8 +133,8 @@ export default function EvaluatorDashboard({ onLogout }) {
                 />
               </svg>
             </div>
-            <p className="hr-profile-name">Nassim B.</p>
-            <p className="hr-profile-dept">Department Manager</p>
+            <p className="hr-profile-name">{user?.name}</p>
+            <p className="hr-profile-dept">{user?.roleLabel}</p>
           </div>
 
           <nav className="hr-nav">
@@ -200,33 +205,45 @@ export default function EvaluatorDashboard({ onLogout }) {
             </button>
           </header>
 
+          {error && !activeReport ? (
+            <p className="dx-banner" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {list.error ? (
+            <p className="dx-banner" role="alert">
+              {list.error}
+            </p>
+          ) : null}
+
           {activeTab === "interviews" ? (
             <div className="hr-candidates-list" role="list">
-              {interviews.map((item) => (
-                <article key={item.id} className="eval-card" role="listitem">
-                  <div className="hr-candidate-name-col">
-                    <p className="hr-candidate-name">{item.candidateName}</p>
-                    {item.subtitle ? (
-                      <p className="eval-subtitle">{item.subtitle}</p>
-                    ) : null}
-                  </div>
+              {!list.loading && !interviews.length ? <p className="dx-info">No interview assigned to you yet.</p> : null}
+              {interviews.map((item) => {
+                const pill = pillOf(item, user);
+                const canWrite = item.status === "CONFIRMED" && !mineIn(item, user)?.isEvaluated;
+                return (
+                  <article key={item.id} className="eval-card" role="listitem">
+                    <div className="hr-candidate-name-col">
+                      <p className="hr-candidate-name">{fullName(item.application.candidate)}</p>
+                      <p className="eval-subtitle">
+                        {TYPE_TEXT[item.type]} · {formatDateTime(item.startsAt)} · {item.place}
+                        <br />
+                        {item.application.offer.title}
+                      </p>
+                    </div>
 
-                  <div className="eval-actions">
-                    <button
-                      type="button"
-                      className="eval-write-btn"
-                      onClick={() => openReportModal(item)}
-                    >
-                      Write Report
-                    </button>
-                    <span
-                      className={`eval-status-pill eval-status-pill--${item.status.toLowerCase()}`}
-                    >
-                      {item.status}
-                    </span>
-                  </div>
-                </article>
-              ))}
+                    <div className="eval-actions">
+                      {canWrite ? (
+                        <button type="button" className="eval-write-btn" onClick={() => openReportModal(item)}>
+                          Write Report
+                        </button>
+                      ) : null}
+                      <span className={`eval-status-pill eval-status-pill--${pill.tone}`}>{pill.text}</span>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           ) : (
             <div className="hr-table-card">
@@ -245,7 +262,7 @@ export default function EvaluatorDashboard({ onLogout }) {
                 <table className="hr-table">
                   <thead>
                     <tr>
-                      <th>Interviewer</th>
+                      <th>Candidate</th>
                       <th className="is-center">Date</th>
                       <th className="is-right">Report</th>
                     </tr>
@@ -260,13 +277,13 @@ export default function EvaluatorDashboard({ onLogout }) {
                     ) : (
                       submittedReports.map((item) => (
                         <tr key={item.id}>
-                          <td className="hr-cell-strong">{item.candidateName}</td>
-                          <td className="is-center">{item.date || "3/5/2026"}</td>
+                          <td className="hr-cell-strong">{fullName(item.application.candidate)}</td>
+                          <td className="is-center">{formatDateTime(item.startsAt)}</td>
                           <td className="is-right">
                             <button
                               type="button"
                               className="hr-candidate-btn hr-candidate-btn--report"
-                              onClick={() => setViewReport(item)}
+                              onClick={() => openViewReport(item)}
                             >
                               Report
                             </button>
@@ -292,29 +309,70 @@ export default function EvaluatorDashboard({ onLogout }) {
             className="eval-modal"
             role="dialog"
             aria-modal="true"
-            aria-label={`Write report for ${activeReport.candidateName}`}
+            aria-label={`Write report for ${fullName(activeReport.interview.application.candidate)}`}
             onClick={(e) => e.stopPropagation()}
           >
-            <form className="eval-modal-form" onSubmit={handleSaveReport} noValidate>
-              {EVAL_FIELDS.map(({ key, label }) => (
-                <div key={key} className="eval-field">
-                  <label htmlFor={`eval-${key}`} className="eval-field-label">
-                    {label}
+            <form
+              className="eval-modal-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveReport(true);
+              }}
+              noValidate
+            >
+              <p className="eval-field-label">
+                {fullName(activeReport.interview.application.candidate)} · {TYPE_TEXT[activeReport.interview.type]}
+                {activeReport.interview.documents?.length ? (
+                  <>
+                    {" · "}
+                    <a href={`/api/documents/${activeReport.interview.documents[0].id}/file`} target="_blank" rel="noreferrer">
+                      Open CV
+                    </a>
+                  </>
+                ) : null}
+              </p>
+              {activeReport.assignment.criteria.map((criterion) => (
+                <div key={criterion.id} className="eval-field">
+                  <label htmlFor={`eval-${criterion.id}`} className="eval-field-label">
+                    {criterion.name} <span className="dx-muted">(weight {criterion.weight})</span>
                   </label>
-                  <input
-                    id={`eval-${key}`}
-                    type="number"
-                    min="0"
-                    max="5"
-                    step="0.5"
-                    inputMode="decimal"
+                  <select
+                    id={`eval-${criterion.id}`}
                     className="eval-field-input"
-                    placeholder="Give an evaluation over 5"
-                    value={scores[key]}
-                    onChange={(e) => handleScoreChange(key, e.target.value)}
+                    value={scores[criterion.id].value}
+                    onChange={(e) => handleScoreChange(criterion.id, "value", e.target.value)}
+                  >
+                    <option value="">Give an evaluation over 5</option>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <option key={n} value={n}>
+                        {n}/5
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    className="eval-field-input"
+                    aria-label={`Comment for ${criterion.name}`}
+                    placeholder="What did you observe?"
+                    value={scores[criterion.id].comment}
+                    onChange={(e) => handleScoreChange(criterion.id, "comment", e.target.value)}
                   />
                 </div>
               ))}
+              <div className="eval-field">
+                <label htmlFor="eval-overall" className="eval-field-label">
+                  Overall opinion
+                </label>
+                <textarea
+                  id="eval-overall"
+                  className="eval-field-input"
+                  rows={3}
+                  value={overall}
+                  onChange={(e) => {
+                    setOverall(e.target.value);
+                    if (error) setError("");
+                  }}
+                />
+              </div>
 
               {error ? (
                 <p className="auth-error" role="alert">
@@ -330,8 +388,16 @@ export default function EvaluatorDashboard({ onLogout }) {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="eval-btn eval-btn--submit">
-                  Submit
+                <button
+                  type="button"
+                  className="eval-btn eval-btn--cancel"
+                  disabled={saving}
+                  onClick={() => saveReport(false)}
+                >
+                  Save draft
+                </button>
+                <button type="submit" className="eval-btn eval-btn--submit" disabled={saving}>
+                  {saving ? "Sending…" : "Submit"}
                 </button>
               </div>
             </form>
@@ -354,12 +420,12 @@ export default function EvaluatorDashboard({ onLogout }) {
           >
             <div className="hr-report-header">
               <span id="eval-view-report-title" className="hr-report-candidate">
-                {viewReport.candidateName}
+                {fullName(viewReport.interview.application.candidate)}
               </span>
               <button
                 type="button"
                 className="hr-report-close"
-                aria-label={`Close report for ${viewReport.candidateName}`}
+                aria-label={`Close report for ${fullName(viewReport.interview.application.candidate)}`}
                 onClick={() => setViewReport(null)}
               >
                 ×
@@ -367,8 +433,8 @@ export default function EvaluatorDashboard({ onLogout }) {
             </div>
 
             <div className="hr-report-criteria">
-              {EVAL_FIELDS.map(({ key, label }) => {
-                const rawScore = Number(viewReport.scores?.[key] ?? 0);
+              {viewReport.assignment.criteria.map(({ id: key, name: label }) => {
+                const rawScore = Number(viewReport.assignment.evaluation?.scores.find((s) => s.criterionId === key)?.value ?? 0);
                 const percent = Math.max(0, Math.min(100, (rawScore / 5) * 100));
                 return (
                   <div key={key} className="hr-report-criterion">
@@ -391,6 +457,9 @@ export default function EvaluatorDashboard({ onLogout }) {
                 );
               })}
             </div>
+            {viewReport.assignment.evaluation?.comment ? (
+              <p className="dx-info">{viewReport.assignment.evaluation.comment}</p>
+            ) : null}
           </div>
         </div>
       ) : null}

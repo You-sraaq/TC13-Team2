@@ -4,25 +4,44 @@ React + Vite frontend for Doxa. It includes the landing page, authentication flo
 
 ## Run the project
 
+The pages read and write their data through the Doxa API (`backend/`). Start the API first, then the frontend:
+
 ```bash
+cd backend
+npm run dev          # API on http://localhost:4000
+
 cd front
 npm install
-npm run dev
+npm run dev          # http://localhost:5173
 ```
 
-Vite prints the local URL, usually `http://localhost:5173`. Run `npm run build` to create the production bundle in `dist/`, and `npm run lint` to run ESLint.
+Vite forwards every `/api/...` call to `http://localhost:4000` (see `vite.config.js`), so the login cookie works without any CORS setup. Run `npm run build` to create the production bundle in `dist/`, and `npm run lint` to run ESLint.
 
-## Demo accounts
+## Accounts
 
-| Role | Email | Password | Route |
-| --- | --- | --- | --- |
-| Department Manager | `nassim.b@doxa.com` | `password123` | `/manager` |
-| Recruiter | `recruiter@doxa.com` | `password123` | `/recruiter` |
-| Internal Evaluator | `evaluator@doxa.com` | `password123` | `/internal-evaluator` |
-| HR | `hrr.@gmail.com` | `123456` | `/hr` |
-| Evaluator | `evaluator@gmail.com` | `123456` | `/evaluator` |
+Sign in with the accounts created by the backend seed (`npm run db:seed` in `backend/`). The password is the `SEED_PASSWORD` of `backend/.env`. `npm run db:demo` adds three realistic recruitments to try every screen.
 
-These are local demo accounts defined in `src/data/demoAccounts.js`. Sign-in is not connected to a server or real authentication service.
+| Role | Email | Route |
+| --- | --- | --- |
+| Department Manager | `nassim@doxa.test` | `/manager` |
+| HR Director (DRH) | `samira@doxa.test` | `/hr` |
+| Recruiter | `ines@doxa.test` | `/recruiter` |
+| Evaluation Coordinator | `karim@doxa.test` | `/internal-evaluator` |
+| Evaluators | `mehdi@`, `lina@`, `yacine@`, `amel@doxa.test` | `/evaluator` |
+
+After sign-in each role opens its own page; opening another role's page sends you back to yours. The session is kept by the API's cookie, so a page reload keeps you signed in.
+
+## Connected to the API
+
+| Page | What uses real data |
+| --- | --- |
+| Sign-in | `POST /api/auth/login`, session from `GET /api/auth/me`, `POST /api/auth/logout` |
+| Manager | Requests list; new request (cities and posts, start date, minimum experience), saved then sent to HR; edit and resend a draft or a request HR returned; evaluation grid (weight 1 to 5 per criterion, essential or trainable); candidates with results, report and opinion |
+| HR | Requests: approve, ask for details, deny (with a reason); job profiles and search channels to approve or return; candidates: report, CV, opinion, complementary evaluation, final decision with the city of the post |
+| Recruiter | Job profile and search channels sent to HR, then the offer published; applications kept (Yes) or refused (NO) with a reason, documents, the agent's suggestions |
+| Evaluator | Own interviews; report with the criteria given by the coordinator, scored 1 to 5 with a comment, saved as a draft or submitted; submitted reports |
+
+Still local mock-ups, until the AI services are merged: the chatbots, the coordinator's scheduling assistant (`/internal-evaluator`), and the create-account, OAuth and forgotten-password screens.
 
 ## Routes
 
@@ -46,7 +65,9 @@ These are local demo accounts defined in `src/data/demoAccounts.js`. Sign-in is 
 - `src/App.jsx` — routing, language, sign-in state, and dashboard selection
 - `src/components/` — landing, auth, manager/recruiter/evaluator components, and HR components in `components/hr/`
 - `src/pages/` — sign-in, create-account, HR, and evaluator pages
-- `src/data/` — demo accounts and HR/evaluator demo data
+- `src/api.js` — calls to the API (`api`, `get`, `useApi`), role routes and date helpers
+- `src/components/DecisionDialog.jsx`, `finalists.js` — candidates' results, opinions and final decisions (HR and manager)
+- `src/data/` — filter labels and the remaining mock-up data
 - `src/utils/authProviders.js` — OAuth redirect and callback handling
 - `src/assets/` — SVG/PNG backgrounds, illustrations, and icons
 - `src/i18n/translations.js` — translated landing-page text
@@ -67,7 +88,7 @@ OAuth callbacks are handled at `/auth/callback/:provider`. Unconfigured provider
 
 ## Key interactions
 
-- Sign-in validates the email first, then the password, and opens the dashboard for that account's role.
+- Sign-in checks the email and password with the API and opens the dashboard for that account's role.
 - The manager can filter and search requests, submit new requests, edit evaluation grids, and open candidate reports.
 - Recruiters can submit job offers, select search channels, review candidates, and record decisions.
 - Internal evaluators can use the scheduling assistant with manual or automatic scheduling.

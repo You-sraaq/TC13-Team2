@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { api, HOME_BY_ROLE, ROLE_LABEL } from "./api.js";
 import { LandingPage } from "./components/LandingPage.jsx";
 import { InternalEvaluatorPage } from "./components/InternalEvaluatorPage.jsx";
 import { ManagerPage } from "./components/ManagerPage.jsx";
@@ -50,7 +51,16 @@ export default function App() {
   const [route, setRoute] = useState(getRoute);
   const [lang, setLang] = useState("fr");
   const [user, setUser] = useState(null);
+  // False until we know whether a session (login cookie) is still open.
+  const [sessionChecked, setSessionChecked] = useState(false);
   const [oauthResult, setOauthResult] = useState(null);
+
+  useEffect(() => {
+    api("/auth/me")
+      .then(({ data }) => setUser(data))
+      .catch(() => setUser(null))
+      .finally(() => setSessionChecked(true));
+  }, []);
 
   useEffect(() => {
     const syncRoute = () => setRoute(getRoute());
@@ -83,15 +93,12 @@ export default function App() {
   }
 
   function handleLoginSuccess(account) {
-    setUser({
-      email: account.email,
-      name: account.name,
-      role: account.role,
-    });
-    navigate(account.route);
+    setUser(account);
+    navigate(HOME_BY_ROLE[account.role] || "/");
   }
 
   function handleLogout() {
+    api("/auth/logout", { method: "POST" }).catch(() => {});
     localStorage.removeItem("doxa_auth_profile");
     sessionStorage.removeItem("doxa_oauth_state");
     setOauthResult(null);
@@ -99,24 +106,29 @@ export default function App() {
     navigate("/");
   }
 
-  if (route === "manager") {
-    return <ManagerPage user={user} onSignOut={handleLogout} />;
-  }
-
-  if (route === "recruiter") {
-    return <RecruiterPage user={user} onSignOut={handleLogout} />;
-  }
-
-  if (route === "internal-evaluator") {
-    return <InternalEvaluatorPage user={user} onSignOut={handleLogout} />;
-  }
-
-  if (route === "hr") {
-    return <HRDashboard onLogout={handleLogout} />;
-  }
-
-  if (route === "evaluator") {
-    return <EvaluatorDashboard onLogout={handleLogout} />;
+  const ROLE_BY_ROUTE = {
+    manager: "MANAGER",
+    hr: "DRH",
+    recruiter: "RECRUITER",
+    "internal-evaluator": "EVALUATION_COORDINATOR",
+    evaluator: "EVALUATOR",
+  };
+  const requiredRole = ROLE_BY_ROUTE[route];
+  if (requiredRole) {
+    if (!sessionChecked) return null;
+    // Each dashboard belongs to one role: others are sent to their own page, or to sign in.
+    if (!user || user.role !== requiredRole) {
+      const target = user ? HOME_BY_ROLE[user.role] : "/sign-in";
+      window.history.replaceState({}, "", target);
+      queueMicrotask(() => setRoute(getRoute()));
+      return null;
+    }
+    const profile = { ...user, name: `${user.firstName} ${user.lastName}`, roleLabel: ROLE_LABEL[user.role] };
+    if (route === "manager") return <ManagerPage user={profile} onSignOut={handleLogout} />;
+    if (route === "recruiter") return <RecruiterPage user={profile} onSignOut={handleLogout} />;
+    if (route === "internal-evaluator") return <InternalEvaluatorPage user={profile} onSignOut={handleLogout} />;
+    if (route === "hr") return <HRDashboard user={profile} onLogout={handleLogout} />;
+    return <EvaluatorDashboard user={profile} onLogout={handleLogout} />;
   }
 
   if (route === "sign-in") {

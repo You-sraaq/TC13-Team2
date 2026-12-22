@@ -2,11 +2,7 @@ import { useState } from "react";
 import { AuthLayout, AuthStatus } from "../components/AuthShared.jsx";
 import { ForgotPasswordView } from "../components/ForgotPasswordView.jsx";
 import { SignInView } from "../components/SignInView.jsx";
-import {
-  DEMO_ACCOUNTS,
-  findDemoAccount,
-  findDemoAccountByEmail,
-} from "../data/demoAccounts.js";
+import { api } from "../api.js";
 import { startOAuthFlow } from "../utils/authProviders.js";
 
 export default function SignIn({
@@ -28,25 +24,17 @@ export default function SignIn({
     return `Signed in with ${oauthResult.profile.provider} as ${label}.`;
   });
 
+  const [loading, setLoading] = useState(false);
   const isPasswordStep = step === "password";
   const isForgotStep = step === "forgot";
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
 
     if (!isPasswordStep) {
       const value = identifier.trim();
       if (!value) {
         setError("Please enter your email address or mobile phone number.");
-        setStatus("");
-        return;
-      }
-
-      const account = findDemoAccountByEmail(value);
-      if (!account) {
-        setError(
-          `Account not found. Try test email: ${DEMO_ACCOUNTS.map((item) => item.email).join(" or ")}`
-        );
         setStatus("");
         return;
       }
@@ -63,16 +51,23 @@ export default function SignIn({
       return;
     }
 
-    const account = findDemoAccount(identifier, password);
-    if (!account) {
-      setError("Incorrect password. Please try again.");
+    if (loading) return;
+    setLoading(true);
+    setStatus("Signing in…");
+    try {
+      const { data } = await api("/auth/login", {
+        method: "POST",
+        body: { email: identifier.trim(), password },
+      });
+      setError("");
       setStatus("");
-      return;
+      onLoginSuccess(data.user);
+    } catch (err) {
+      setStatus("");
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
-
-    setError("");
-    setStatus("");
-    onLoginSuccess(account);
   }
 
   function handleProviderSelect(providerId) {

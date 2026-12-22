@@ -1,6 +1,13 @@
 import { useState } from "react";
 
-export function RequestDetailsModal({ request, onClose, onSend }) {
+export function RequestDetailsModal({
+  request,
+  onClose,
+  onSend,
+  title = "Ask for details",
+  submitLabel = "Send request",
+  placeholder = "Write your question for the manager...",
+}) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -10,7 +17,7 @@ export function RequestDetailsModal({ request, onClose, onSend }) {
     e.preventDefault();
     const trimmed = message.trim();
     if (!trimmed) {
-      setError("Please enter your question or details request.");
+      setError("Please write a message for the manager.");
       return;
     }
     onSend(request.id, trimmed);
@@ -28,7 +35,7 @@ export function RequestDetailsModal({ request, onClose, onSend }) {
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="hr-modal-title" className="hr-modal-title">
-          Ask for details
+          {title}
         </h2>
         <p className="hr-modal-sub">
           {request.position} — {request.managerName}
@@ -38,7 +45,7 @@ export function RequestDetailsModal({ request, onClose, onSend }) {
           <textarea
             className="hr-modal-textarea"
             rows={4}
-            placeholder="Write your question for the manager..."
+            placeholder={placeholder}
             value={message}
             onChange={(e) => {
               setMessage(e.target.value);
@@ -56,7 +63,7 @@ export function RequestDetailsModal({ request, onClose, onSend }) {
               Cancel
             </button>
             <button type="submit" className="hr-btn hr-btn--primary">
-              Send request
+              {submitLabel}
             </button>
           </div>
         </form>
