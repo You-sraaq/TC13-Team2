@@ -1,0 +1,42 @@
+meta {
+  name: Save AI suggestions
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/offers/{{offerId}}/suggestions
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+body:json {
+  {
+    "stage": "FIELD",
+    "suggestions": [
+      {
+        "applicationId": "{{applicationId}}",
+        "verdict": "KEEP",
+        "score": 85,
+        "reasons": "Expérience directe de la relation client.",
+        "quotes": [
+          {
+            "page": 1,
+            "quote": "cinq ans de relation client"
+          }
+        ]
+      }
+    ]
+  }
+}
+
+tests {
+  test("are saved", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.saved).to.equal(1);
+  });
+}

@@ -1,0 +1,29 @@
+meta {
+  name: Manager opinion
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/applications/{{applicationId}}/final-opinion
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+body:json {
+  {
+    "verdict": "ACCEPT",
+    "comment": "Au vu des évaluations."
+  }
+}
+
+tests {
+  test("agreement is AGREED_TO_ACCEPT", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.agreement).to.equal("AGREED_TO_ACCEPT");
+  });
+}

@@ -1,0 +1,44 @@
+meta {
+  name: Schedule practical test
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/interviews
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATION_COORDINATOR}}
+}
+
+body:json {
+  {
+    "applicationId": "{{applicationId2}}",
+    "type": "TEST",
+    "startsAt": "{{time2}}",
+    "durationMinutes": 60,
+    "place": "Siège, salle 2",
+    "evaluators": [
+      {
+        "evaluatorId": "{{evaluatorId}}",
+        "criterionIds": [
+          "{{criterionId}}"
+        ]
+      }
+    ]
+  }
+}
+
+script:post-response {
+  if (res.status === 201) bru.setVar("interviewId3", res.body.data.id);
+}
+
+tests {
+  test("belongs to round 2", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.round.number).to.equal(2);
+  });
+}

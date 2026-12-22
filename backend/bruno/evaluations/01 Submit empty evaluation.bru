@@ -1,0 +1,23 @@
+meta {
+  name: Submit empty evaluation
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/interviews/{{interviewId}}/evaluation/submit
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATOR}}
+}
+
+tests {
+  test("names what is missing", function () {
+    expect(res.status).to.equal(422);
+    expect(res.body.error.code).to.equal("INCOMPLETE_EVALUATION");
+    expect(res.body.error.details.length).to.equal(3);
+  });
+}

@@ -27,8 +27,15 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  requests     RecruitmentRequest[]
-  auditEntries AuditLog[]
+  requests          RecruitmentRequest[]
+  auditEntries      AuditLog[]
+  // For evaluators, what they are competent to assess: the coordinator can search by skill.
+  skills            String[]
+  availabilities    Availability[]
+  assignments       InterviewAssignment[]
+  finalOpinions     FinalOpinion[]
+  notifications     Notification[]
+  assistantSessions AssistantSession[]
 
   @@index([role])
 }
@@ -66,6 +73,11 @@ model RecruitmentRequest {
   submittedAt        DateTime?
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
+  // Set when the DRH closes the recruitment: everything becomes read-only.
+  closedAt           DateTime?
+  grid               EvaluationGrid?
+  assistantSession   AssistantSession?
+  rounds             EvaluationRound[]
 
   @@index([managerId, status])
   @@index([status])
@@ -77,6 +89,7 @@ model RequestLocation {
   request   RecruitmentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   city      String
   positions Int
+  hired     Application[]
 
   @@unique([requestId, city])
 }
@@ -96,6 +109,12 @@ enum AuditEntity {
   JOB_PROFILE
   SEARCH_STRATEGY
   OFFER
+  APPLICATION
+  DOCUMENT
+  EVALUATION_GRID
+  INTERVIEW
+  EVALUATION
+  EVALUATION_ROUND
 }
 
 enum AuditAction {
@@ -109,6 +128,18 @@ enum AuditAction {
   SUPERSEDED
   PUBLISHED
   CLOSED
+  VIEWED
+  PRESELECTED
+  ACCEPTED
+  REOPENED
+  OPINION_REQUESTED
+  OPINION_GIVEN
+  MEDIATED
+  CONFIRMED
+  RESCHEDULE_REQUESTED
+  RESCHEDULED
+  WITHDRAWN
+  CANCELLED
 }
 
 // Append-only. entityId has no foreign key so the trace outlives the record.
@@ -122,9 +153,12 @@ model AuditLog {
   actorId    String      @db.Uuid
   actor      User        @relation(fields: [actorId], references: [id], onDelete: Restrict)
   createdAt  DateTime    @default(now())
+  // Lets the history of a recruitment gather everything that belongs to it.
+  requestId  String?     @db.Uuid
 
   @@index([entityType, entityId, createdAt])
   @@index([actorId])
+  @@index([requestId, createdAt])
 }
 
 enum ProfileStatus {
@@ -150,6 +184,7 @@ model JobProfile {
   offers             Offer[]
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
+  grids              EvaluationGrid[]
 
   @@unique([requestId, version])
 }
@@ -220,7 +255,333 @@ model Offer {
   closedAt          DateTime?
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
+  applications      Application[]
 
   @@index([status])
   @@index([profileId])
+}
+
+model Candidate {
+  id           String        @id @default(uuid()) @db.Uuid
+  firstName    String
+  lastName     String
+  email        String?       @unique
+  phone        String?
+  applications Application[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+enum ApplicationStatus {
+  RECEIVED
+  PRESELECTED // goes to evaluation
+  ACCEPTED
+  REFUSED
+}
+
+model Application {
+  id              String                   @id @default(uuid()) @db.Uuid
+  offerId         String                   @db.Uuid
+  offer           Offer                    @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  candidateId     String                   @db.Uuid
+  candidate       Candidate                @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  status          ApplicationStatus        @default(RECEIVED)
+  // City of the post, for accepted candidates only.
+  hiredLocationId String?                  @db.Uuid
+  hiredLocation   RequestLocation?         @relation(fields: [hiredLocationId], references: [id], onDelete: Restrict)
+  documents       Document[]
+  suggestions     PreselectionSuggestion[]
+  managerOpinion  ManagerOpinion?
+  interviews      Interview[]
+  rounds          RoundCandidate[]
+  receivedAt      DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  @@unique([offerId, candidateId])
+  @@index([offerId, status])
+  @@index([candidateId])
+}
+
+model Document {
+  id            String       @id @default(uuid()) @db.Uuid
+  applicationId String       @db.Uuid
+  application   Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  type          DocumentType
+  fileName      String
+  storageKey    String       @unique
+  size          Int
+  sha256        String
+  text          String
+  // False for a scanned document: neither the search nor the AI can read it.
+  isReadable    Boolean
+  // Lower case, without accents, for searching.
+  searchText    String
+  // When the AI service last accepted the document.
+  indexedAt     DateTime?
+  createdAt     DateTime     @default(now())
+
+  @@unique([applicationId, type])
+}
+
+enum SuggestionStage {
+  FIELD // first agent: broad field (IT, management...)
+  SPECIALTY // second agent: speciality (front end, back end...)
+}
+
+enum SuggestionVerdict {
+  KEEP
+  REJECT
+}
+
+// Written by the AI agents. It never changes the status of an application.
+model PreselectionSuggestion {
+  id            String            @id @default(uuid()) @db.Uuid
+  applicationId String            @db.Uuid
+  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  stage         SuggestionStage
+  verdict       SuggestionVerdict
+  score         Int // 0 to 100
+  reasons       String
+  quotes        Json // [{ page, quote }]
+  updatedAt     DateTime          @updatedAt
+
+  @@unique([applicationId, stage])
+}
+
+enum OpinionVerdict {
+  FAVORABLE
+  RESERVED
+  UNFAVORABLE
+}
+
+// The recruiter asks the manager about one application during preselection.
+model ManagerOpinion {
+  id            String          @id @default(uuid()) @db.Uuid
+  applicationId String          @unique @db.Uuid
+  application   Application     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  question      String
+  verdict       OpinionVerdict?
+  comment       String?
+  askedAt       DateTime        @default(now())
+  answeredAt    DateTime?
+}
+
+// One grid per recruitment, so every candidate is judged on the same criteria.
+model EvaluationGrid {
+  id        String             @id @default(uuid()) @db.Uuid
+  requestId String             @unique @db.Uuid
+  request   RecruitmentRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  // Set with lockedAt, when the first interview is scheduled.
+  profileId String?            @db.Uuid
+  profile   JobProfile?        @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  lockedAt  DateTime?
+  criteria  Criterion[]
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+}
+
+model Criterion {
+  id          String                @id @default(uuid()) @db.Uuid
+  gridId      String                @db.Uuid
+  grid        EvaluationGrid        @relation(fields: [gridId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  level       SkillLevel
+  weight      Int // 1 to 5
+  position    Int
+  rounds      EvaluationRound[]
+  assignments InterviewAssignment[]
+  scores      Score[]
+
+  @@unique([gridId, name])
+}
+
+enum ComplementaryReason {
+  DISAGREEMENT
+  UNFILLED_POSTS
+  INSUFFICIENT_INFO
+}
+
+enum RoundStatus {
+  OPEN // interviews and evaluations in progress
+  SUBMITTED // summary sent, the DRH and the manager decide
+}
+
+// Round 1 is the normal evaluation. Later rounds are complementary and work the same way.
+model EvaluationRound {
+  id          String               @id @default(uuid()) @db.Uuid
+  requestId   String               @db.Uuid
+  request     RecruitmentRequest   @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  number      Int
+  reason      ComplementaryReason?
+  note        String?
+  status      RoundStatus          @default(OPEN)
+  criteria    Criterion[]
+  candidates  RoundCandidate[]
+  interviews  Interview[]
+  // Summary written by the recruiter.
+  summary     String?
+  submittedAt DateTime?
+  createdAt   DateTime             @default(now())
+
+  @@unique([requestId, number])
+}
+
+enum FinalVerdict {
+  ACCEPT
+  REFUSE
+  INSUFFICIENT_INFO
+}
+
+model RoundCandidate {
+  id                 String          @id @default(uuid()) @db.Uuid
+  roundId            String          @db.Uuid
+  round              EvaluationRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  applicationId      String          @db.Uuid
+  application        Application     @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  recommendation     FinalVerdict?
+  recruiterComment   String?
+  opinions           FinalOpinion[]
+  // Advice of the mediator agent when the DRH and the manager disagree. Never counted as a vote.
+  mediationVerdict   FinalVerdict?
+  mediationArguments String?
+  mediatedAt         DateTime?
+
+  @@unique([roundId, applicationId])
+  @@index([applicationId])
+}
+
+enum DecisionSide {
+  DRH
+  MANAGER
+}
+
+model FinalOpinion {
+  id               String         @id @default(uuid()) @db.Uuid
+  roundCandidateId String         @db.Uuid
+  roundCandidate   RoundCandidate @relation(fields: [roundCandidateId], references: [id], onDelete: Cascade)
+  side             DecisionSide
+  verdict          FinalVerdict
+  comment          String
+  authorId         String         @db.Uuid
+  author           User           @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([roundCandidateId, side])
+}
+
+// Free time entered by operational evaluators.
+model Availability {
+  id          String   @id @default(uuid()) @db.Uuid
+  evaluatorId String   @db.Uuid
+  evaluator   User     @relation(fields: [evaluatorId], references: [id], onDelete: Cascade)
+  startsAt    DateTime
+  endsAt      DateTime
+
+  @@index([evaluatorId, startsAt])
+}
+
+enum InterviewType {
+  HR
+  TECHNICAL
+  TEST
+  MANAGER
+}
+
+enum InterviewStatus {
+  PROPOSED // waiting for the candidate's reply
+  CONFIRMED
+  TO_RESCHEDULE // the candidate asked for another date or an evaluator withdrew
+  COMPLETED // every evaluation is submitted
+  CANCELLED
+}
+
+model Interview {
+  id                  String                @id @default(uuid()) @db.Uuid
+  roundId             String                @db.Uuid
+  round               EvaluationRound       @relation(fields: [roundId], references: [id], onDelete: Restrict)
+  applicationId       String                @db.Uuid
+  application         Application           @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  type                InterviewType
+  startsAt            DateTime
+  endsAt              DateTime
+  place               String // address or link
+  preparation         String? // what the candidate should prepare
+  suggestedQuestions  String[]
+  status              InterviewStatus       @default(PROPOSED)
+  // Null when the candidate still has to be told about the latest change.
+  candidateNotifiedAt DateTime?
+  assignments         InterviewAssignment[]
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  @@index([applicationId])
+  @@index([roundId])
+  @@index([startsAt])
+}
+
+model InterviewAssignment {
+  id          String      @id @default(uuid()) @db.Uuid
+  interviewId String      @db.Uuid
+  interview   Interview   @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  evaluatorId String      @db.Uuid
+  evaluator   User        @relation(fields: [evaluatorId], references: [id], onDelete: Restrict)
+  criteria    Criterion[]
+  withdrawnAt DateTime?
+  evaluation  Evaluation?
+
+  @@unique([interviewId, evaluatorId])
+  @@index([evaluatorId])
+}
+
+model Evaluation {
+  id           String              @id @default(uuid()) @db.Uuid
+  assignmentId String              @unique @db.Uuid
+  assignment   InterviewAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  comment      String?
+  scores       Score[]
+  // Null while it is a draft; locked afterwards.
+  submittedAt  DateTime?
+  updatedAt    DateTime            @updatedAt
+}
+
+model Score {
+  id           String     @id @default(uuid()) @db.Uuid
+  evaluationId String     @db.Uuid
+  evaluation   Evaluation @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  criterionId  String     @db.Uuid
+  criterion    Criterion  @relation(fields: [criterionId], references: [id], onDelete: Restrict)
+  value        Int // 1 to 5
+  comment      String
+
+  @@unique([evaluationId, criterionId])
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  message   String
+  requestId String?   @db.Uuid
+  entityId  String?   @db.Uuid
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+/// A conversation with the manager chatbot, which keeps the messages itself.
+model AssistantSession {
+  // Given by the chatbot.
+  id         String              @id @db.Uuid
+  managerId  String              @db.Uuid
+  manager    User                @relation(fields: [managerId], references: [id], onDelete: Cascade)
+  requestId  String?             @unique @db.Uuid
+  request    RecruitmentRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  // Stays set if the manager deletes the draft, so that it is not created again.
+  importedAt DateTime?
+  createdAt  DateTime            @default(now())
+
+  @@index([managerId, createdAt])
 }

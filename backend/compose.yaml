@@ -1,0 +1,54 @@
+name: doxa-backend
+
+# Reads SEED_PASSWORD, JWT_SECRET and the optional settings from .env.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: doxa
+      # Only reachable by the API: the port is not published.
+      POSTGRES_PASSWORD: doxa
+      POSTGRES_DB: doxa
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U doxa -d doxa"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: .
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "npx prisma migrate deploy && node prisma/seed.js && exec node src/server.js"
+    environment:
+      DATABASE_URL: postgresql://doxa:doxa@db:5432/doxa
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRES_HOURS: ${JWT_EXPIRES_HOURS:-12}
+      SEED_PASSWORD: ${SEED_PASSWORD:?Set SEED_PASSWORD in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      AGENTIC_URL: ${AGENTIC_URL:-}
+      AGENTIC_UPLOAD_DIR: ${AGENTIC_UPLOAD_DIR:-}
+      PORT: 4000
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - "${PORT:-4000}:4000"
+    volumes:
+      # A normal folder, so that an AI service running outside Docker can read the CVs.
+      - ./uploads:/app/uploads
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  db:

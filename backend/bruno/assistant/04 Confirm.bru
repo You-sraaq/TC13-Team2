@@ -1,0 +1,23 @@
+meta {
+  name: Confirm
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/assistant/sessions/{{sessionId}}/confirm
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+tests {
+  test("creates the request and sends it to the DRH", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.status).to.equal("CONFIRMED");
+    expect(res.body.data.request.status).to.equal("SUBMITTED");
+  });
+}

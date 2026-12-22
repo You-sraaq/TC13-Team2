@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { idParamSchema, reasonSchema } from '../../lib/schemas.js';
+import { closingRoutes } from '../decisions/decisions.routes.js';
+import evaluationRoutes from '../evaluation/evaluation.routes.js';
 import { requestOfferRoutes } from '../offers/offers.routes.js';
 import profileRoutes from '../profiles/profiles.routes.js';
 import strategyRoutes from '../strategies/strategies.routes.js';
@@ -18,7 +20,7 @@ const drh = requireRole('DRH');
 const withId = validate({ params: idParamSchema });
 const withReason = validate({ params: idParamSchema, body: reasonSchema });
 
-router.use(requireAuth, requireRole('MANAGER', 'DRH', 'RECRUITER'));
+router.use(requireAuth, requireRole('MANAGER', 'DRH', 'RECRUITER', 'EVALUATION_COORDINATOR'));
 
 router.get('/', validate({ query: listRequestsSchema }), async (req, res) => {
   res.json(await service.listRequests(req.user, req.valid.query));
@@ -62,7 +64,9 @@ router.post('/:id/refuse', drh, withReason, async (req, res) => {
 });
 
 router.use('/:id/profile', profileRoutes);
-router.use('/:id/strategy', strategyRoutes);
+router.use('/:id/strategy', requireRole('MANAGER', 'DRH', 'RECRUITER'), strategyRoutes);
 router.use('/:id/offer', requestOfferRoutes);
+router.use('/:id', evaluationRoutes);
+router.use('/:id', closingRoutes);
 
 export default router;

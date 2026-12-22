@@ -1,0 +1,31 @@
+meta {
+  name: Evaluator withdraws
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/interviews/withdraw
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATOR}}
+}
+
+body:json {
+  {
+    "interviewIds": [
+      "{{interviewId2}}"
+    ],
+    "reason": "Urgence chez un client"
+  }
+}
+
+tests {
+  test("is withdrawn", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.withdrawn).to.equal(1);
+  });
+}

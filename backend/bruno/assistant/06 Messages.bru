@@ -1,0 +1,22 @@
+meta {
+  name: Messages
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/assistant/sessions/{{sessionId}}/messages
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+tests {
+  test("can be read again", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.length).to.be.at.least(3);
+  });
+}

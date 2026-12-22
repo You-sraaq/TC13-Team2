@@ -1,0 +1,25 @@
+meta {
+  name: Find the city
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/requests/{{requestId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_DRH}}
+}
+
+script:post-response {
+  if (res.status === 200) bru.setVar("locationId", res.body.data.locations.find((l) => l.city === "Oran").id);
+}
+
+tests {
+  test("lists the cities", function () {
+    expect(res.status).to.equal(200);
+  });
+}

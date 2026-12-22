@@ -1,0 +1,22 @@
+meta {
+  name: Submit evaluation
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/interviews/{{interviewId}}/evaluation/submit
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATOR}}
+}
+
+tests {
+  test("completes the interview", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.status).to.equal("COMPLETED");
+  });
+}

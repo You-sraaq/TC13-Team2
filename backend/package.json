@@ -13,7 +13,9 @@
     "db:migrate": "prisma migrate dev && prisma generate",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "node prisma/seed.js",
-    "db:studio": "prisma studio"
+    "db:demo": "node prisma/demo.js",
+    "db:studio": "prisma studio",
+    "import:cvs": "node scripts/import-cvs.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
@@ -26,7 +28,9 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
     "prisma": "7.10.1",
+    "unpdf": "^3.1.0",
     "zod": "^4.6.7"
   }
 }

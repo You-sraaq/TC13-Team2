@@ -1,0 +1,39 @@
+meta {
+  name: Save second evaluation
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/interviews/{{interviewId2}}/evaluation
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATOR}}
+}
+
+body:json {
+  {
+    "comment": "Entretien constructif.",
+    "scores": [
+      {
+        "criterionId": "{{criterionId}}",
+        "value": 3,
+        "comment": "Exemples précis."
+      },
+      {
+        "criterionId": "{{criterionId2}}",
+        "value": 4,
+        "comment": "Bases acquises."
+      }
+    ]
+  }
+}
+
+tests {
+  test("is saved", function () {
+    expect(res.status).to.equal(200);
+  });
+}

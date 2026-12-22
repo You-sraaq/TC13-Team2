@@ -1,0 +1,22 @@
+meta {
+  name: My chats
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/assistant/sessions
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+tests {
+  test("lists the chat", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data[0].id).to.equal(bru.getVar("sessionId"));
+  });
+}

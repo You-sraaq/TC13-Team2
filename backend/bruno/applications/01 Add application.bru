@@ -1,0 +1,38 @@
+meta {
+  name: Add application
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/offers/{{offerId}}/applications
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+body:multipart-form {
+  firstName: Yasmine
+  lastName: Exemple
+  email: yasmine.exemple@mail.test
+  CV: @file(samples/cv-yasmine.pdf)
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("applicationId", res.body.data.id);
+    bru.setVar("documentId", res.body.data.documents[0].id);
+  }
+}
+
+tests {
+  test("says which documents are missing", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.status).to.equal("RECEIVED");
+    expect(res.body.data.missingDocuments).to.eql(["COVER_LETTER"]);
+    expect(res.body.data.documents[0].isReadable).to.equal(true);
+  });
+}

@@ -17,6 +17,7 @@ export async function requireAuth(req, res, next) {
   const user = userId && (await prisma.user.findUnique({ where: { id: userId }, select: publicUser }));
   if (!user?.isActive) throw unauthorized('Session invalide ou expirée.', 'INVALID_SESSION');
   req.user = user;
+  req.token = token;
   next();
 }
 

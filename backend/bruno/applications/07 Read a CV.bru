@@ -1,0 +1,22 @@
+meta {
+  name: Read a CV
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/documents/{{documentId}}/file
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+tests {
+  test("is a PDF", function () {
+    expect(res.status).to.equal(200);
+    expect(res.headers["content-type"]).to.include("application/pdf");
+  });
+}

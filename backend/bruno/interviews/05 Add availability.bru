@@ -1,0 +1,50 @@
+meta {
+  name: Add availability
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/availability
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATOR}}
+}
+
+body:json {
+  {
+    "slots": [
+      {
+        "startsAt": "{{slotStart}}",
+        "endsAt": "{{slotEnd}}"
+      }
+    ]
+  }
+}
+
+script:pre-request {
+  // A random day, so that the collection can be run again.
+  const day = new Date(Date.now() + (10 + Math.floor(Math.random() * 3000)) * 86400000);
+  const at = (hour) => new Date(day).setUTCHours(hour, 0, 0, 0);
+  bru.setVar("slotStart", new Date(at(8)).toISOString());
+  bru.setVar("slotEnd", new Date(at(16)).toISOString());
+  bru.setVar("time1", new Date(at(9)).toISOString());
+  bru.setVar("time2", new Date(at(11)).toISOString());
+  bru.setVar("time3", new Date(at(14)).toISOString());
+}
+
+script:post-response {
+  if (res.status === 201) {
+    const slot = res.body.data.find((s) => s.startsAt === bru.getVar("slotStart"));
+    bru.setVar("availabilityId", slot.id);
+  }
+}
+
+tests {
+  test("is saved", function () {
+    expect(res.status).to.equal(201);
+  });
+}

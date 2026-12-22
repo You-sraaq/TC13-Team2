@@ -16,6 +16,7 @@ export const createUserSchema = z.strictObject({
   lastName: name,
   role: z.enum(Role),
   department: z.string().trim().min(1).max(120).nullish(),
+  skills: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
 });
 
 export const updateUserSchema = createUserSchema

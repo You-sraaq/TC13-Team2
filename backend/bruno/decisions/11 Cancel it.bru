@@ -1,0 +1,28 @@
+meta {
+  name: Cancel it
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/interviews/{{interviewId3}}/cancel
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATION_COORDINATOR}}
+}
+
+body:json {
+  {
+    "reason": "Le recrutement est arrêté"
+  }
+}
+
+tests {
+  test("is cancelled", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.status).to.equal("CANCELLED");
+  });
+}

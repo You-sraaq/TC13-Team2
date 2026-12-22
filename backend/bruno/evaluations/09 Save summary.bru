@@ -1,0 +1,39 @@
+meta {
+  name: Save summary
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/requests/{{requestId}}/summary
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+body:json {
+  {
+    "summary": "Deux candidats évalués sur les mêmes critères.",
+    "candidates": [
+      {
+        "applicationId": "{{applicationId}}",
+        "recommendation": "ACCEPT",
+        "comment": "Très solide."
+      },
+      {
+        "applicationId": "{{applicationId2}}",
+        "recommendation": "REFUSE",
+        "comment": "Encore juste."
+      }
+    ]
+  }
+}
+
+tests {
+  test("is saved", function () {
+    expect(res.status).to.equal(200);
+  });
+}

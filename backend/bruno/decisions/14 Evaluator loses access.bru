@@ -1,0 +1,21 @@
+meta {
+  name: Evaluator loses access
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/interviews/{{interviewId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATOR}}
+}
+
+tests {
+  test("access ends with the recruitment", function () {
+    expect(res.status).to.equal(404);
+  });
+}

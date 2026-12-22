@@ -1,0 +1,49 @@
+meta {
+  name: Schedule interview
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/interviews
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATION_COORDINATOR}}
+}
+
+body:json {
+  {
+    "applicationId": "{{applicationId}}",
+    "type": "TECHNICAL",
+    "startsAt": "{{time1}}",
+    "durationMinutes": 60,
+    "place": "Siège, salle 2",
+    "preparation": "Lire le CV et la fiche de poste.",
+    "suggestedQuestions": [
+      "Racontez une négociation difficile."
+    ],
+    "evaluators": [
+      {
+        "evaluatorId": "{{evaluatorId}}",
+        "criterionIds": [
+          "{{criterionId}}",
+          "{{criterionId2}}"
+        ]
+      }
+    ]
+  }
+}
+
+script:post-response {
+  if (res.status === 201) bru.setVar("interviewId", res.body.data.id);
+}
+
+tests {
+  test("is proposed", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.status).to.equal("PROPOSED");
+  });
+}

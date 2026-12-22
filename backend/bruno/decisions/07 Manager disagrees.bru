@@ -1,0 +1,29 @@
+meta {
+  name: Manager disagrees
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/applications/{{applicationId2}}/final-opinion
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+body:json {
+  {
+    "verdict": "ACCEPT",
+    "comment": "Au vu des évaluations."
+  }
+}
+
+tests {
+  test("agreement is DISAGREEMENT", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.agreement).to.equal("DISAGREEMENT");
+  });
+}

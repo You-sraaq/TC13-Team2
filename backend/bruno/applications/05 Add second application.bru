@@ -1,0 +1,32 @@
+meta {
+  name: Add second application
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/offers/{{offerId}}/applications
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_RECRUITER}}
+}
+
+body:multipart-form {
+  firstName: Rayan
+  lastName: Exemple
+  email: rayan.exemple@mail.test
+  CV: @file(samples/cv-rayan.pdf)
+}
+
+script:post-response {
+  if (res.status === 201) bru.setVar("applicationId2", res.body.data.id);
+}
+
+tests {
+  test("is added", function () {
+    expect(res.status).to.equal(201);
+  });
+}

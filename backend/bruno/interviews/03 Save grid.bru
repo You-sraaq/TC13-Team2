@@ -1,0 +1,46 @@
+meta {
+  name: Save grid
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/requests/{{requestId}}/grid
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+body:json {
+  {
+    "criteria": [
+      {
+        "name": "Négociation",
+        "level": "ESSENTIAL",
+        "weight": 5
+      },
+      {
+        "name": "CRM",
+        "level": "TRAINABLE",
+        "weight": 1
+      }
+    ]
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("criterionId", res.body.data.criteria[0].id);
+    bru.setVar("criterionId2", res.body.data.criteria[1].id);
+  }
+}
+
+tests {
+  test("has two criteria", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.criteria.length).to.equal(2);
+  });
+}

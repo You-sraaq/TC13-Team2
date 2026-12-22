@@ -1,0 +1,40 @@
+meta {
+  name: Save evaluation
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/interviews/{{interviewId}}/evaluation
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATOR}}
+}
+
+body:json {
+  {
+    "comment": "Entretien constructif.",
+    "scores": [
+      {
+        "criterionId": "{{criterionId}}",
+        "value": 5,
+        "comment": "Exemples précis."
+      },
+      {
+        "criterionId": "{{criterionId2}}",
+        "value": 2,
+        "comment": "Bases acquises."
+      }
+    ]
+  }
+}
+
+tests {
+  test("is a draft", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.assignments[0].isEvaluated).to.equal(false);
+  });
+}

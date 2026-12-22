@@ -1,0 +1,24 @@
+meta {
+  name: Evaluator prepares
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/interviews/{{interviewId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATOR}}
+}
+
+tests {
+  test("has the documents, profile and own criteria", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.documents.length).to.equal(2);
+    expect(res.body.data.profile.version).to.equal(2);
+    expect(res.body.data.assignments[0].criteria.length).to.equal(2);
+  });
+}

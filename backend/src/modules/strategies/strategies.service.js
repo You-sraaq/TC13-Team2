@@ -1,11 +1,18 @@
 import { prisma } from '../../lib/prisma.js';
 import { updateIfStatus } from '../../lib/workflow.js';
 import { getLastEntry, recordAudit } from '../audit/audit.service.js';
+import { notify } from '../notifications/notifications.service.js';
 import { findVisibleRequest } from '../requests/requests.access.js';
+import { lockRecruitment } from '../requests/requests.lock.js';
 
 const ENTITY = 'SEARCH_STRATEGY';
 const EDITABLE = ['DRAFT', 'RETURNED'];
 const DECISIONS = ['APPROVED', 'RETURNED'];
+const NOTICES = {
+  SUBMITTED: { role: 'DRH', message: 'Une stratégie de recherche est à valider.' },
+  APPROVED: { role: 'RECRUITER', message: 'La stratégie de recherche est validée.' },
+  RETURNED: { role: 'RECRUITER', message: 'La stratégie de recherche est à corriger.' },
+};
 
 async function changeStrategy(tx, user, requestId, { from, data, action, reason }) {
   await updateIfStatus(tx.searchStrategy, {
@@ -23,11 +30,22 @@ async function changeStrategy(tx, user, requestId, { from, data, action, reason 
     reason,
     actorId: user.id,
   });
+  if (NOTICES[action]) {
+    await notify(tx, user, {
+      roles: [NOTICES[action].role],
+      type: `STRATEGY_${action}`,
+      message: NOTICES[action].message,
+      requestId,
+      entityId: strategy.id,
+    });
+  }
   return strategy;
 }
 
-const checkAccess = (tx, user, requestId) =>
-  findVisibleRequest(user, requestId, { select: { id: true } }, tx);
+async function checkAccess(tx, user, requestId) {
+  await findVisibleRequest(user, requestId, { select: { id: true } }, tx);
+  await lockRecruitment(tx, requestId);
+}
 
 /** Null when the recruiter has not proposed a strategy yet. */
 export async function getStrategy(user, requestId) {
@@ -43,7 +61,8 @@ export async function getStrategy(user, requestId) {
 
 export function saveStrategy(user, requestId, data) {
   return prisma.$transaction(async (tx) => {
-    const { strategy } = await findVisibleRequest(user, requestId, { select: { strategy: true } }, tx);
+    await checkAccess(tx, user, requestId);
+    const strategy = await tx.searchStrategy.findUnique({ where: { requestId } });
     if (strategy) {
       return changeStrategy(tx, user, requestId, { from: EDITABLE, data, action: 'UPDATED' });
     }

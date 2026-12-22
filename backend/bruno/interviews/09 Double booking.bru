@@ -1,0 +1,45 @@
+meta {
+  name: Double booking
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/interviews
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATION_COORDINATOR}}
+}
+
+body:json {
+  {
+    "applicationId": "{{applicationId2}}",
+    "type": "TECHNICAL",
+    "startsAt": "{{time1}}",
+    "durationMinutes": 60,
+    "place": "Siège, salle 2",
+    "preparation": "Lire le CV et la fiche de poste.",
+    "suggestedQuestions": [
+      "Racontez une négociation difficile."
+    ],
+    "evaluators": [
+      {
+        "evaluatorId": "{{evaluatorId}}",
+        "criterionIds": [
+          "{{criterionId}}",
+          "{{criterionId2}}"
+        ]
+      }
+    ]
+  }
+}
+
+tests {
+  test("is refused", function () {
+    expect(res.status).to.equal(409);
+    expect(res.body.error.code).to.equal("SCHEDULE_CONFLICT");
+  });
+}

@@ -1,0 +1,29 @@
+meta {
+  name: Manager answers
+  type: http
+  seq: 11
+}
+
+put {
+  url: {{baseUrl}}/applications/{{applicationId2}}/manager-opinion
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+body:json {
+  {
+    "verdict": "RESERVED",
+    "comment": "À confirmer en entretien."
+  }
+}
+
+tests {
+  test("is saved", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.verdict).to.equal("RESERVED");
+  });
+}

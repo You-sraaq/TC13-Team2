@@ -1,0 +1,21 @@
+meta {
+  name: Mark all read
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/notifications/read-all
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_MANAGER}}
+}
+
+tests {
+  test("is done", function () {
+    expect(res.status).to.equal(204);
+  });
+}

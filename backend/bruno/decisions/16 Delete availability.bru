@@ -1,0 +1,21 @@
+meta {
+  name: Delete availability
+  type: http
+  seq: 16
+}
+
+delete {
+  url: {{baseUrl}}/availability/{{availabilityId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token_EVALUATOR}}
+}
+
+tests {
+  test("is deleted", function () {
+    expect(res.status).to.equal(204);
+  });
+}

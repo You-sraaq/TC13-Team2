@@ -1,0 +1,28 @@
+meta {
+  name: Candidates to warn
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/interviews?requestId={{requestId}}&status=TO_RESCHEDULE&toNotify=true
+  body: none
+  auth: bearer
+}
+
+params:query {
+  requestId: {{requestId}}
+  status: TO_RESCHEDULE
+  toNotify: true
+}
+
+auth:bearer {
+  token: {{token_EVALUATION_COORDINATOR}}
+}
+
+tests {
+  test("lists the interview to reschedule", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.map((i) => i.id)).to.eql([bru.getVar("interviewId2")]);
+  });
+}
