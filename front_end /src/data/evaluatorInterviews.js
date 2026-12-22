@@ -1,0 +1,57 @@
+export const INITIAL_INTERVIEWS = [
+  {
+    id: 1,
+    candidateName: "Benhemiche Zakaria _ Multimedia member",
+    subtitle: "Tue 22 Dec, 09:00",
+    date: "22/12/2026",
+    status: "Pending",
+    scores: null,
+  },
+  {
+    id: 2,
+    candidateName: "Benhemiche Zakaria",
+    subtitle: "Wed 23 Dec, 10:00",
+    date: "23/12/2026",
+    status: "Pending",
+    scores: null,
+  },
+  {
+    id: 3,
+    candidateName: "Amara khaled walid",
+    subtitle: "",
+    date: "3/5/2026",
+    status: "Done",
+    scores: {
+      customerRelations: "4",
+      crmTools: "3.5",
+      negotiation: "4",
+      geographic: "4.5",
+    },
+  },
+  {
+    id: 4,
+    candidateName: "Dechicha Abdelahh",
+    subtitle: "",
+    date: "3/5/2026",
+    status: "Done",
+    scores: {
+      customerRelations: "4.5",
+      crmTools: "4",
+      negotiation: "4.5",
+      geographic: "5",
+    },
+  },
+  {
+    id: 5,
+    candidateName: "Dechicha Abdelahh",
+    subtitle: "",
+    date: "3/5/2026",
+    status: "Done",
+    scores: {
+      customerRelations: "5",
+      crmTools: "4.5",
+      negotiation: "4",
+      geographic: "5",
+    },
+  },
+];

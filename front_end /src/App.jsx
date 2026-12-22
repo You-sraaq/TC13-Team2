@@ -2,11 +2,19 @@ import { useEffect, useState } from "react";
 import { LandingPage } from "./components/LandingPage.jsx";
 import { TRANSLATIONS } from "./i18n/translations.js";
 import CreateAccountFlow from "./pages/CreateAccountFlow.jsx";
+import EvaluatorDashboard from "./pages/EvaluatorDashboard.jsx";
+import HRDashboard from "./pages/HRDashboard.jsx";
 import SignIn from "./pages/SignIn.jsx";
 import { handleOAuthCallback } from "./utils/authProviders.js";
 
 function getRoute() {
   const { pathname, hash } = window.location;
+  if (pathname === "/evaluator" || hash === "#evaluator") {
+    return "evaluator";
+  }
+  if (pathname === "/hr" || hash === "#hr") {
+    return "hr";
+  }
   if (pathname === "/create-account/step-2" || hash === "#create-account-step-2") {
     return "create-account-step-2";
   }
@@ -65,11 +73,28 @@ export default function App() {
     );
   }
 
+  function handleLogout() {
+    localStorage.removeItem("doxa_auth_profile");
+    sessionStorage.removeItem("doxa_oauth_state");
+    setOauthResult(null);
+    navigate("/");
+  }
+
+  if (route === "hr") {
+    return <HRDashboard onLogout={handleLogout} />;
+  }
+
+  if (route === "evaluator") {
+    return <EvaluatorDashboard onLogout={handleLogout} />;
+  }
+
   if (route === "sign-in") {
     return (
       <SignIn
         oauthResult={oauthResult}
         onNavigateCreateAccount={() => navigate("/create-account")}
+        onHrSignIn={() => navigate("/hr")}
+        onEvaluatorSignIn={() => navigate("/evaluator")}
       />
     );
   }

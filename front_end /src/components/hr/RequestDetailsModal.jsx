@@ -1,0 +1,66 @@
+import { useState } from "react";
+
+export function RequestDetailsModal({ request, onClose, onSend }) {
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  if (!request) return null;
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    const trimmed = message.trim();
+    if (!trimmed) {
+      setError("Please enter your question or details request.");
+      return;
+    }
+    onSend(request.id, trimmed);
+    setMessage("");
+    setError("");
+  }
+
+  return (
+    <div className="hr-modal-backdrop" role="presentation" onClick={onClose}>
+      <div
+        className="hr-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="hr-modal-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id="hr-modal-title" className="hr-modal-title">
+          Ask for details
+        </h2>
+        <p className="hr-modal-sub">
+          {request.position} — {request.managerName}
+        </p>
+
+        <form onSubmit={handleSubmit} noValidate>
+          <textarea
+            className="hr-modal-textarea"
+            rows={4}
+            placeholder="Write your question for the manager..."
+            value={message}
+            onChange={(e) => {
+              setMessage(e.target.value);
+              if (error) setError("");
+            }}
+          />
+          {error ? (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+
+          <div className="hr-modal-actions">
+            <button type="button" className="hr-btn hr-btn--details" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className="hr-btn hr-btn--primary">
+              Send request
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

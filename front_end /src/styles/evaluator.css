@@ -1,0 +1,229 @@
+.eval-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.eval-bell-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #4b5563;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.eval-bell-btn:hover {
+  background-color: #f1f5f9;
+}
+
+.eval-bell-dot {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #ef4444;
+}
+
+.eval-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 26px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background-color: #ffffff;
+}
+
+.eval-subtitle {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.eval-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.eval-write-btn {
+  height: 32px;
+  padding: 0 18px;
+  border: 1px solid #9ca3af;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #111827;
+  font: 600 13px/1 "Roboto", system-ui, sans-serif;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.eval-write-btn:hover {
+  background-color: #f8fafc;
+  border-color: #4b5563;
+}
+
+.eval-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  height: 28px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.eval-status-pill--pending {
+  background-color: #8ea1ba;
+}
+
+.eval-status-pill--done {
+  background-color: #8fd98f;
+}
+
+@media (max-width: 720px) {
+  .eval-card {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 16px 18px;
+  }
+}
+
+.eval-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 40;
+}
+
+.eval-modal {
+  width: 63vw;
+  max-width: 920px;
+  min-width: 300px;
+  background-color: #ffffff;
+  border: 1px solid #01054e;
+  border-radius: 40px;
+  padding: 38px 46px 34px;
+  box-shadow: -12px 16px 40px rgba(1, 5, 78, 0.38);
+  font-family: "Roboto", system-ui, -apple-system, sans-serif;
+}
+
+.eval-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.eval-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.eval-field-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.eval-field-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background-color: #ffffff;
+  font: 400 14px/1 "Roboto", system-ui, sans-serif;
+  color: #111827;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.eval-field-input::placeholder {
+  color: #9ca3af;
+}
+
+.eval-field-input:focus {
+  border-color: #01054e;
+}
+
+.eval-modal-actions {
+  margin-top: 10px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+}
+
+.eval-btn {
+  min-width: 118px;
+  height: 34px;
+  padding: 0 22px;
+  border-radius: 8px;
+  font: 600 13px/1 "Roboto", system-ui, sans-serif;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.eval-btn--cancel {
+  border: 1px solid #ec6348;
+  background-color: #ffffff;
+  color: #ec6348;
+}
+
+.eval-btn--cancel:hover {
+  background-color: #fff5f3;
+}
+
+.eval-btn--submit {
+  border: 0;
+  background-color: #ec6348;
+  color: #ffffff;
+}
+
+.eval-btn--submit:hover {
+  background-color: #dc5338;
+}
+
+@media (max-width: 720px) {
+  .eval-modal {
+    width: 92vw;
+    border-radius: 26px;
+    padding: 24px 20px;
+  }
+}
+
+.eval-reports-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 18px;
+}
+
+.eval-report-modal {
+  border: 1px solid #01054e;
+  border-radius: 40px;
+  box-shadow: -12px 16px 40px rgba(1, 5, 78, 0.38);
+}
+
+.eval-report-fill {
+  background-color: #ec6348;
+}

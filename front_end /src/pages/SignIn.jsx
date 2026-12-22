@@ -4,7 +4,12 @@ import { ForgotPasswordView } from "../components/ForgotPasswordView.jsx";
 import { SignInView } from "../components/SignInView.jsx";
 import { startOAuthFlow } from "../utils/authProviders.js";
 
-export default function SignIn({ oauthResult, onNavigateCreateAccount }) {
+export default function SignIn({
+  oauthResult,
+  onNavigateCreateAccount,
+  onHrSignIn,
+  onEvaluatorSignIn,
+}) {
   const [step, setStep] = useState("identifier");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -48,6 +53,21 @@ export default function SignIn({ oauthResult, onNavigateCreateAccount }) {
     if (!password) {
       setError("Please enter your password.");
       setStatus("");
+      return;
+    }
+
+    const normalizedEmail = identifier.trim().toLowerCase();
+    if (normalizedEmail === "hrr.@gmail.com" && password === "123456") {
+      setError("");
+      setStatus("");
+      onHrSignIn?.();
+      return;
+    }
+
+    if (normalizedEmail === "evaluator@gmail.com" && password === "123456") {
+      setError("");
+      setStatus("");
+      onEvaluatorSignIn?.();
       return;
     }
 
