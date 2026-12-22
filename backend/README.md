@@ -34,7 +34,27 @@ Password: the value of `SEED_PASSWORD`. To change it, edit `.env` and run `npm r
 | samira@doxa.test | DRH |
 | ines@doxa.test | RECRUITER |
 | karim@doxa.test | EVALUATION_COORDINATOR |
-| mehdi@doxa.test, lina@doxa.test | EVALUATOR |
+| mehdi@doxa.test, lina@doxa.test, yacine@doxa.test, amel@doxa.test | EVALUATOR |
+
+## Demo data
+
+`npm run db:demo` fills the app with three recruitments, played through the API by the demo accounts: the history, notifications and rules are real. Run `npm run db:seed` first. It takes about 5 minutes; nobody should use the app meanwhile.
+
+Running it again deletes only these three recruitments (with their candidates, CVs, interviews and history) and the free slots of the four evaluators around these dates, then creates them again. Run it once more just before the presentation: the dates are counted from the day it runs.
+
+| Recruitment | State | To show |
+|---|---|---|
+| Chargé(e) de clientèle B2B: 2 posts in Oran, 1 in Tlemcen | Waiting for the final decisions | The whole process, then the decisions live |
+| Analyste de données commerciales: 1 post in Oran | Closed | A complete history, with a complementary evaluation after a disagreement |
+| Développeur(se) web full stack | Waiting for the DRH | Approving or returning a request live |
+
+The CVs are in `prisma/demo-cvs/`: made-up people and companies. The AI suggestions of the preselection are example texts, written where the AI agents will write theirs.
+
+**Live part, as samira@doxa.test (DRH)**, on the customer account managers:
+
+1. Rachid Belkacem: the DRH and the manager disagree. Open a complementary evaluation (reason `DISAGREEMENT`); as karim@doxa.test, plan it with Yacine, who is free in the coming days.
+2. Accept Amina Bouzid, then Yanis Mansouri, in Oran.
+3. Try to accept Sofia Hadjadj in Oran: refused, both posts are filled. Accept her in Tlemcen.
 
 ## Conventions
 

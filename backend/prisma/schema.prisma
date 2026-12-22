@@ -29,7 +29,7 @@ model User {
 
   requests          RecruitmentRequest[]
   auditEntries      AuditLog[]
-  // Evaluators only: what they are competent to assess.
+  // For evaluators, what they are competent to assess: the coordinator can search by skill.
   skills            String[]
   availabilities    Availability[]
   assignments       InterviewAssignment[]

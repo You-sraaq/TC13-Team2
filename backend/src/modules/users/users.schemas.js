@@ -16,7 +16,6 @@ export const createUserSchema = z.strictObject({
   lastName: name,
   role: z.enum(Role),
   department: z.string().trim().min(1).max(120).nullish(),
-  // What an evaluator is competent to assess.
   skills: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
 });
 
