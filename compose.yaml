@@ -1,0 +1,64 @@
+name: doxa
+
+# The whole app: database, API and web app. Open http://localhost:8080
+#
+#   docker compose --env-file backend/.env up --build -d
+#
+# Only JWT_SECRET and SEED_PASSWORD are read from backend/.env. The containers never get its
+# DATABASE_URL or DIRECT_URL: they use their own database, never Neon.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: doxa
+      # Only reachable by the API: the port is not published.
+      POSTGRES_PASSWORD: doxa
+      POSTGRES_DB: doxa
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U doxa -d doxa"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    # Applies the migrations and creates the accounts (again) at each start.
+    command: sh -c "npx prisma migrate deploy && node prisma/seed.js && exec node src/server.js"
+    environment:
+      DATABASE_URL: postgresql://doxa:doxa@db:5432/doxa
+      DIRECT_URL: postgresql://doxa:doxa@db:5432/doxa
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in backend/.env and pass --env-file backend/.env}
+      JWT_EXPIRES_HOURS: ${JWT_EXPIRES_HOURS:-12}
+      SEED_PASSWORD: ${SEED_PASSWORD:?Set SEED_PASSWORD in backend/.env and pass --env-file backend/.env}
+      CORS_ORIGINS: http://localhost:8080
+      PORT: 4000
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+    restart: unless-stopped
+
+  web:
+    build: ./front
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  db:
+  uploads:
