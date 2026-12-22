@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { api, errorText, formatDate, fullName, get, useApi } from "../api.js";
 import { CandidatesView } from "../components/hr/CandidatesView.jsx";
 import { HRSidebar } from "../components/hr/HRSidebar.jsx";
+import { JobSearchView } from "../components/hr/JobSearchView.jsx";
 import { PendingApprovals } from "../components/hr/PendingApprovals.jsx";
 import { RequestDetailsModal } from "../components/hr/RequestDetailsModal.jsx";
 import { RequestsTable } from "../components/hr/RequestsTable.jsx";
@@ -162,8 +163,10 @@ export default function HRDashboard({ user, onLogout }) {
                 onUpdateStatus={updateStatus}
               />
             </>
-          ) : (
+          ) : activeTab === "candidates" ? (
             <CandidatesView user={user} />
+          ) : (
+            <JobSearchView />
           )}
         </main>
       </div>
