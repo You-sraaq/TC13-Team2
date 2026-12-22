@@ -48,21 +48,21 @@ _SECTION_PATTERNS: list[tuple[SectionType, re.Pattern[str]]] = [
     (
         "skills_list",
         re.compile(
-            r"^(?:comp[eé]tences?(?:\s+techniques?)?|skills?|technical\s+skills?|technologies|langues?|languages?|outils?)$",
+            r"^(?:comp[eé]tences?(?:\s+techniques?)?|skills?|technical\s+skills?|technologies|langues?|languages?|outils?|logiciels?|software|stack(?:\s+technique)?)$",
             re.IGNORECASE,
         ),
     ),
     (
         "summary",
         re.compile(
-            r"^(?:profil|r[eé]sum[eé]|[àa]\s+propos|summary|profile|about\s+me|objective|objectif)$",
+            r"^(?:profil|r[eé]sum[eé]|[àa]\s*propos|summary|profile|about\s*me|objective|objectif)$",
             re.IGNORECASE,
         ),
     ),
     (
         "other",
         re.compile(
-            r"^(?:organisations?|associations?|b[eé]n[eé]volat|volunteering|interests?|centres?\s+d['’]int[eé]r[eê]t)$",
+            r"^(?:organisations?|associations?|b[eé]n[eé]volat|volunteering|interests?|centres?\s+d['’]int[eé]r[eê]t|qualit[eé]s?|atouts?|contact(?:\s+details)?|coordonn[eé]es|r[eé]f[eé]rences?)$",
             re.IGNORECASE,
         ),
     ),

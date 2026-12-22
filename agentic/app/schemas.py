@@ -112,3 +112,104 @@ class RagQueryRequest(BaseModel):
     section_types: list[SectionType] | None = None
     top_k: int = Field(default=8, ge=1, le=20)
     min_rerank_score: float = Field(default=0.0005, ge=0.0, le=1.0)
+
+
+FilterVerdict = Literal["KEEP", "REJECT"]
+FilterStage = Literal["FIELD", "SPECIALTY"]
+SkillRequirementType = Literal["essential", "trainable"]
+
+
+class FilterSkillRequirement(BaseModel):
+    """Role skill criterion for Stage 2 SPECIALTY evaluation."""
+
+    name: str = Field(min_length=1, max_length=120)
+    requirement_type: SkillRequirementType = "essential"
+    description: str | None = Field(default=None, max_length=400)
+
+
+class FilterRequest(BaseModel):
+    """Payload for POST /rag/filter (2-stage FIELD -> SPECIALTY CV pre-filtering)."""
+
+    offer_id: str = Field(min_length=1, max_length=128)
+    jd_version_id: str | None = None
+    field_description: str = Field(min_length=2, max_length=1000)
+    required_skills: list[FilterSkillRequirement] = Field(min_length=1, max_length=30)
+    application_ids: list[str] | None = Field(
+        default=None,
+        description="Optional subset of application IDs to evaluate; None evaluates all non-archived CVs for offer_id.",
+    )
+    min_field_score: int = Field(default=50, ge=0, le=100)
+    min_specialty_score: int = Field(default=60, ge=0, le=100)
+    field_cpu_cutoff: float = Field(
+        default=0.20,
+        ge=0.0,
+        le=1.0,
+        description="Normalized cosine similarity cutoff below which an off-field CV is deterministically rejected at 0 LLM tokens.",
+    )
+    async_mode: bool | None = Field(
+        default=None,
+        description="None auto-switches to async job mode when > 25 uncached CVs are queued.",
+    )
+    sync_to_backend: bool = False
+    max_calls: int = Field(default=200, ge=1, le=2000)
+    max_tokens: int = Field(default=300000, ge=1000, le=5000000)
+
+
+class FilterQuote(BaseModel):
+    """Verbatim evidence quote matching Backend PreselectionSuggestionQuote."""
+
+    page: int | None = Field(default=None, ge=1)
+    quote: str = Field(min_length=1, max_length=1000)
+
+
+class BackendPreselectionSuggestion(BaseModel):
+    """Single candidate advisory verdict matching Backend POST /api/offers/:offerId/suggestions."""
+
+    applicationId: str
+    verdict: FilterVerdict
+    score: int = Field(ge=0, le=100)
+    reasons: str = Field(min_length=1, max_length=3000)
+    quotes: list[FilterQuote] = Field(default_factory=list, max_length=20)
+
+
+class BackendSyncResult(BaseModel):
+    attempted: bool = False
+    batches_sent: int = 0
+    total_synced: int = 0
+    errors: list[str] = Field(default_factory=list)
+
+
+class StageFilterSummary(BaseModel):
+    stage: FilterStage
+    evaluated_count: int
+    kept_count: int
+    rejected_count: int
+    cache_hits: int = 0
+    cpu_rejected_count: int = 0
+    suggestions: list[BackendPreselectionSuggestion] = Field(default_factory=list)
+    backend_sync: BackendSyncResult | None = None
+
+
+class FilterResponse(BaseModel):
+    """Complete 2-stage post-RAG filtering response."""
+
+    offer_id: str
+    jd_version_id: str | None = None
+    total_candidates: int
+    field_stage: StageFilterSummary
+    specialty_stage: StageFilterSummary
+    usage: RagUsage
+    budget_exhausted: bool = False
+
+
+class FilterJobStatusResponse(BaseModel):
+    """Async background job status for large 400+ CV batches."""
+
+    job_id: str
+    status: Literal["queued", "running", "completed", "failed"]
+    offer_id: str
+    total_candidates: int = 0
+    processed_candidates: int = 0
+    result: FilterResponse | None = None
+    error: str | None = None
+

@@ -264,6 +264,133 @@ class Database:
                 cur.execute(sql, query_params)
                 return list(cur.fetchall())
 
+    def _build_scoped_predicates(
+        self,
+        scope: CallerScope,
+        *,
+        job_posting_id: str,
+        jd_version_id: str | None = None,
+        allowed_doc_types: list[str] | None = None,
+    ) -> tuple[list[str], list[Any]]:
+        """Build fail-closed RBAC SQL predicates shared by direct B-Tree queries."""
+        where_clauses = ["is_archived = FALSE", "job_posting_id = %s"]
+        params: list[Any] = [job_posting_id]
+
+        effective_doc_types = (
+            [d for d in allowed_doc_types if d in scope.allowed_doc_types]
+            if allowed_doc_types is not None
+            else list(scope.allowed_doc_types)
+        )
+        if effective_doc_types:
+            where_clauses.append("doc_type = ANY(%s)")
+            params.append(effective_doc_types)
+        else:
+            where_clauses.append("FALSE")
+
+        if scope.allowed_job_posting_ids is not None:
+            where_clauses.append("job_posting_id = ANY(%s)")
+            params.append(scope.allowed_job_posting_ids)
+
+        if scope.allowed_application_ids is not None:
+            where_clauses.append("application_id = ANY(%s)")
+            params.append(scope.allowed_application_ids)
+
+        if scope.pinned_jd_version_id:
+            where_clauses.append("jd_version_id = %s")
+            params.append(scope.pinned_jd_version_id)
+
+        if jd_version_id:
+            where_clauses.append("jd_version_id = %s")
+            params.append(jd_version_id)
+
+        return where_clauses, params
+
+    def list_scoped_applications(
+        self,
+        scope: CallerScope,
+        *,
+        job_posting_id: str,
+        jd_version_id: str | None = None,
+        application_ids: list[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        """List distinct non-archived CV applications scoped to the caller (B-Tree lookup)."""
+        where_clauses, params = self._build_scoped_predicates(
+            scope,
+            job_posting_id=job_posting_id,
+            jd_version_id=jd_version_id,
+            allowed_doc_types=["cv"],
+        )
+        where_clauses.append("application_id IS NOT NULL")
+
+        if application_ids is not None:
+            if not application_ids:
+                return []
+            where_clauses.append("application_id = ANY(%s)")
+            params.append(list(application_ids))
+
+        where_sql = " AND ".join(where_clauses)
+        sql = f"""
+        SELECT application_id,
+               MAX(candidate_name) AS candidate_name,
+               MAX(jd_version_id) AS jd_version_id,
+               STRING_AGG(content_hash, '|' ORDER BY document_id) AS content_hash
+        FROM rag_documents
+        WHERE {where_sql}
+        GROUP BY application_id
+        ORDER BY application_id ASC
+        """
+        with self.pool.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql, params)
+                return list(cur.fetchall())
+
+    def get_chunks_for_application(
+        self,
+        scope: CallerScope,
+        *,
+        application_id: str,
+        job_posting_id: str,
+        jd_version_id: str | None = None,
+        section_types: list[SectionType] | None = None,
+        query_embedding: list[float] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Fetch all non-archived CV chunks for one application via B-Tree idx_rag_chunks_prefilter.
+
+        Bypasses global HNSW vector scan so 400+ candidate CVs never suffer neighbor starvation.
+        """
+        where_clauses, params = self._build_scoped_predicates(
+            scope,
+            job_posting_id=job_posting_id,
+            jd_version_id=jd_version_id,
+            allowed_doc_types=["cv"],
+        )
+        where_clauses.append("application_id = %s")
+        params.append(application_id)
+
+        if section_types:
+            where_clauses.append("section_type = ANY(%s)")
+            params.append(list(section_types))
+
+        where_sql = " AND ".join(where_clauses)
+        cosine_select = (
+            ", COALESCE(1.0 - (embedding <=> %s::vector), 0.0) AS cosine_score"
+            if query_embedding is not None
+            else ""
+        )
+        sql = f"""
+        SELECT chunk_id, document_id, doc_type, job_posting_id, jd_version_id,
+               application_id, candidate_name, section_type, page_number,
+               chunk_index, content, metadata{cosine_select}
+        FROM rag_chunks
+        WHERE {where_sql}
+        ORDER BY page_number ASC, chunk_index ASC
+        """
+        exec_params = ([query_embedding, *params] if query_embedding is not None else params)
+        with self.pool.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql, exec_params)
+                return list(cur.fetchall())
+
 
 def _build_or_tsquery(query_text: str) -> str:
     """Convert natural language query into a safe OR-joined simple tsquery."""

@@ -30,8 +30,8 @@ class Settings(BaseSettings):
     embedding_dim: int = 384
     flashrank_model: str = "ms-marco-MultiBERT-L-12"
 
-    backend_base_url: str = "http://localhost:8000"
-    allow_mock_scope: bool = True
+    backend_base_url: str = "http://localhost:4000"
+    allow_mock_scope: bool = False
 
 
 @lru_cache(maxsize=1)

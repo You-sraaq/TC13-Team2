@@ -231,6 +231,38 @@ def test_telemetry_and_cache_flow() -> None:
     _RAG_CACHE.clear()
 
 
+def test_secure_auth_defaults_and_backend_me_mapping() -> None:
+    import asyncio
+    from unittest.mock import AsyncMock, MagicMock, patch
+    from fastapi import HTTPException
+    from app.auth import get_caller_scope
+    from app.config import Settings
+
+    s = Settings(_env_file=None)
+    assert s.allow_mock_scope is False
+    assert s.backend_base_url == "http://localhost:4000"
+
+    with patch("app.auth.get_settings", return_value=s):
+        try:
+            asyncio.run(get_caller_scope(authorization=None, x_dev_user_id="attacker", x_dev_role="hr_director"))
+            assert False, "Expected 401 when ALLOW_MOCK_SCOPE=false"
+        except HTTPException as exc:
+            assert exc.status_code == 401
+
+        fake_resp = MagicMock()
+        fake_resp.status_code = 200
+        fake_resp.json.return_value = {"data": {"id": "rec-1", "role": "RECRUITER"}}
+        fake_client = MagicMock()
+        fake_client.__aenter__ = AsyncMock(return_value=fake_client)
+        fake_client.__aexit__ = AsyncMock(return_value=False)
+        fake_client.get = AsyncMock(return_value=fake_resp)
+
+        with patch("app.auth.httpx.AsyncClient", return_value=fake_client):
+            scope = asyncio.run(get_caller_scope(authorization="Bearer jwt-token"))
+        assert scope.user_id == "rec-1"
+        assert scope.role == "internal_recruiter"
+
+
 if __name__ == "__main__":
     test_normalize_french_accent_artifacts()
     test_section_aware_chunking_bilingual()
@@ -240,4 +272,5 @@ if __name__ == "__main__":
     test_contextual_chunk_header()
     test_rag_cache_key_and_invalidation()
     test_telemetry_and_cache_flow()
+    test_secure_auth_defaults_and_backend_me_mapping()
     print("All RAG unit tests passed.")

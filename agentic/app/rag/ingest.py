@@ -5,7 +5,7 @@ from pathlib import Path
 from app.db.database import Database
 from app.rag.chunker import chunk_pages
 from app.rag.embeddings import embed_texts
-from app.rag.parser import compute_file_hash, parse_pdf
+from app.rag.parser import compute_file_hash, parse_document
 from app.schemas import IngestDocumentRequest, IngestDocumentResponse
 
 
@@ -29,7 +29,7 @@ def ingest_document(
                 skipped=True,
             )
 
-    parsed = parse_pdf(path)
+    parsed = parse_document(path)
     chunks = chunk_pages(document_id=req.document_id, pages=parsed.pages)
     candidate_name = req.candidate_name or _infer_candidate_name(
         parsed.pages[0].text if parsed.pages else ""
